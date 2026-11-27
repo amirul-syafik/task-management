@@ -260,17 +260,17 @@ If the machine's Maven cache is locked or not writable, set `MAVEN_OPTS` to a wr
 
 ### Latest acceptance evidence
 
-The following results are **user-confirmed results from the completed acceptance phases**, not tests run as part of repository finalization:
+The following are the **confirmed cumulative project results**. PostgreSQL integration and acceptance checklist results are user-confirmed; the finalization run below records what was independently executed during repository preparation.
 
 - Backend: 94 Docker-independent tests and 25 PostgreSQL integration tests passed (119 total).
-- Frontend: 63 tests passed across 12 test files; production build passed.
-- Combined automated tests: 182 passed.
-- Acceptance checklists: 41 Phase 7 checks and 52 Phase 7A checks passed (93 cumulative checks).
-- PostgreSQL V4 migration, existing-account compatibility, task-record preservation, concurrent password-change protection, Postman ADMIN/USER workflows, and the Phase 7A password flows were confirmed by the user.
+- Frontend: 71 Angular tests passed across 12 test files; production build passed without stylesheet-budget warnings.
+- Combined automated tests: 190 passed (119 backend and 71 frontend).
+- Acceptance checks: 41 Phase 7, 52 Phase 7A, and 37 Phase 7B checks passed (130 cumulative checks).
+- Confirmed coverage includes PostgreSQL V4 migration and existing-account compatibility, task-record preservation, concurrent password-change protection, Postman ADMIN/USER workflows, password management, and Phase 7B branding, account navigation, responsiveness, and accessibility.
 
-Finalization checks run later must be reported separately. If Docker or PostgreSQL is unavailable in that environment, the Testcontainers suite cannot be independently rerun there; do not substitute an in-memory database or represent the user-confirmed results as a new execution.
+The Phase 7B acceptance checks and PostgreSQL results above were user-confirmed; they are not represented as newly executed in this documentation and commit-preparation pass. If Docker or PostgreSQL is unavailable during later verification, the Testcontainers suite cannot be independently rerun; do not substitute an in-memory database.
 
-For this finalization pass, the available checks completed successfully: the Docker-independent Maven run executed 94 tests with no failures, the Angular run executed 63 tests across 12 files, the production build passed, Postman JSON/request-body and endpoint-inventory checks passed, and `git diff --check` passed. Docker is unavailable and no local PostgreSQL listener or database/JWT runtime configuration is present, so PostgreSQL integration tests and live Postman/API workflows were not rerun during this pass. The 25 PostgreSQL integration results above remain user-confirmed acceptance results.
+During Phase 7B implementation, Codex independently ran the Angular suite (71 tests across 12 files), the production build, and `git diff --check`; all passed, and the build emitted no stylesheet-budget warnings. Backend tests were not rerun for Phase 7B because no backend files changed. The 94 Docker-independent and 25 PostgreSQL test results remain the previously verified/user-confirmed backend results described above.
 
 ## Current limitations
 

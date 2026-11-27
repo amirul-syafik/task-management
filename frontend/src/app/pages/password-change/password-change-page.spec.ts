@@ -12,7 +12,6 @@ describe('PasswordChangePage', () => {
     currentUser: ReturnType<typeof vi.fn>;
     changePassword: ReturnType<typeof vi.fn>;
     clearSession: ReturnType<typeof vi.fn>;
-    logout: ReturnType<typeof vi.fn>;
   };
   let router: Router;
 
@@ -21,7 +20,6 @@ describe('PasswordChangePage', () => {
       currentUser: vi.fn().mockReturnValue(of({ id: 'account-id', username: 'casey', role: 'USER', passwordChangeRequired: false })),
       changePassword: vi.fn().mockReturnValue(of(void 0)),
       clearSession: vi.fn(),
-      logout: vi.fn().mockReturnValue(of(void 0)),
     };
     await TestBed.configureTestingModule({
       imports: [PasswordChangePage],
@@ -97,12 +95,10 @@ describe('PasswordChangePage', () => {
     pending.complete();
   });
 
-  it('logs out and clears the session from the restricted password-change page', () => {
-    fixture.componentInstance.signOut();
-
-    expect(auth.logout).toHaveBeenCalledTimes(1);
-    expect(auth.clearSession).toHaveBeenCalledTimes(1);
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
+  it('does not render a redundant sign-out control on the password-change page', () => {
+    expect(fixture.nativeElement.querySelector('.sign-out')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.sign-out-item')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.secondary-action')).not.toBeNull();
   });
 
   it('keeps mandatory users from cancelling and exposes logout', () => {
@@ -114,6 +110,7 @@ describe('PasswordChangePage', () => {
     expect(fixture.componentInstance.isMandatory).toBe(true);
     expect(fixture.componentInstance.canCancel).toBe(false);
     expect(fixture.nativeElement.querySelector('.secondary-action')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.sign-out')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.sign-out')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.sign-out-item')).toBeNull();
   });
 });

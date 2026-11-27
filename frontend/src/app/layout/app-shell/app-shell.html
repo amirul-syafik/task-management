@@ -1,78 +1,106 @@
-<div class="app-frame">
-  @if (mobileNavigationOpen()) {
+<div class="app-frame" [class.restricted-shell]="isMandatoryPasswordChange">
+  @if (mobileNavigationOpen() && !isMandatoryPasswordChange) {
     <button class="nav-scrim" type="button" aria-label="Close navigation" (click)="closeMobileNavigation()"></button>
   }
 
   <aside class="sidebar" [class.sidebar-open]="mobileNavigationOpen()" aria-label="Main navigation">
     <a class="brand" routerLink="/app/dashboard" (click)="closeMobileNavigation()">
-      <span class="brand-mark" aria-hidden="true">W</span>
+      <img class="brand-mark" src="/workroom-mark.svg" alt="" />
       <span class="brand-name">Workroom</span>
     </a>
 
-    <div class="workspace-switcher">
-      <span class="workspace-avatar" aria-hidden="true">N</span>
-      <span class="workspace-copy"><strong>My workspace</strong><small>Task management</small></span>
-    </div>
-
-    <nav class="primary-nav" aria-label="Workspace">
-      <span class="nav-section-label">Workspace</span>
-      <a class="nav-link" routerLink="/app/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileNavigation()">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/></svg>
-        <span>Overview</span>
-      </a>
-      <a class="nav-link" routerLink="/app/tasks" routerLinkActive="active" (click)="closeMobileNavigation()">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.3 4.2h9M7.3 10h9m-9 5.8h9"/><path d="m3 4.3.8.8 1.5-1.6M3 10.1l.8.8 1.5-1.6M3 15.9l.8.8 1.5-1.6"/></svg>
-        <span>Tasks</span>
-        @if (profile()) { <span class="nav-count">{{ profile()!.role === 'ADMIN' ? 'All' : 'Mine' }}</span> }
-      </a>
-      @if (profile()?.role === 'ADMIN') {
-        <a class="nav-link" routerLink="/app/employees" routerLinkActive="active" (click)="closeMobileNavigation()">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.4"/><path d="M2.8 15.7c.4-2.3 1.9-3.6 4.2-3.6s3.8 1.3 4.2 3.6M13 5.3a2.1 2.1 0 0 1 0 4.1m1.3 2.8c1.6.5 2.5 1.7 2.8 3.5"/></svg>
-          <span>Employees</span>
-        </a>
-      }
-    </nav>
-
-    <div class="sidebar-bottom">
-      <div class="sidebar-note">
-        <span class="note-icon" aria-hidden="true">i</span>
-        <span>Task changes are saved to your workspace.</span>
+    @if (!isMandatoryPasswordChange) {
+      <div class="workspace-switcher">
+        <span class="workspace-avatar" aria-hidden="true">N</span>
+        <span class="workspace-copy"><strong>My workspace</strong><small>Task management</small></span>
       </div>
-      <div class="profile-button">
-        <span class="profile-avatar">{{ initials || '…' }}</span>
-        <span class="profile-copy">
-          @if (profile()) {
-            <strong>{{ profile()!.username }}</strong>
-            <small>{{ profile()!.role === 'ADMIN' ? 'Administrator' : 'Team member' }}</small>
-          } @else if (profileError()) {
-            <strong>Profile unavailable</strong><small>Check API connection</small>
-          } @else {
-            <strong>Loading profile</strong><small>Connecting to API</small>
-          }
-        </span>
-        <div class="profile-actions">
-          <button class="change-password-button" type="button" (click)="changePassword()" [disabled]="!profile()">Change password</button>
-          <button class="sign-out-button" type="button" (click)="signOut()" [disabled]="isLoggingOut() || !profile()" aria-label="Sign out">
-            @if (isLoggingOut()) { <span class="button-spinner" aria-hidden="true"></span><span>Signing out…</span> } @else { <span aria-hidden="true">↪</span><span>Sign out</span> }
-          </button>
+
+      <nav class="primary-nav" aria-label="Workspace">
+        <span class="nav-section-label">Workspace</span>
+        <a class="nav-link" routerLink="/app/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileNavigation()">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/></svg>
+          <span>Overview</span>
+        </a>
+        <a class="nav-link" routerLink="/app/tasks" routerLinkActive="active" (click)="closeMobileNavigation()">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.3 4.2h9M7.3 10h9m-9 5.8h9"/><path d="m3 4.3.8.8 1.5-1.6M3 10.1l.8.8 1.5-1.6M3 15.9l.8.8 1.5-1.6"/></svg>
+          <span>Tasks</span>
+          @if (profile()) { <span class="nav-count">{{ profile()!.role === 'ADMIN' ? 'All' : 'Mine' }}</span> }
+        </a>
+        @if (profile()?.role === 'ADMIN') {
+          <a class="nav-link" routerLink="/app/employees" routerLinkActive="active" (click)="closeMobileNavigation()">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="6" r="2.4"/><path d="M2.8 15.7c.4-2.3 1.9-3.6 4.2-3.6s3.8 1.3 4.2 3.6M13 5.3a2.1 2.1 0 0 1 0 4.1m1.3 2.8c1.6.5 2.5 1.7 2.8 3.5"/></svg>
+            <span>Employees</span>
+          </a>
+        }
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-note">
+          <span class="note-icon" aria-hidden="true">i</span>
+          <span>Task changes are saved to your workspace.</span>
         </div>
       </div>
-    </div>
+    }
   </aside>
 
   <div class="main-column">
     <header class="topbar">
-      <button class="mobile-menu" type="button" aria-label="Open navigation" (click)="mobileNavigationOpen.set(true)">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
-      </button>
-      <div class="breadcrumbs"><span>My workspace</span><span class="crumb-separator">/</span><strong>{{ router.url.includes('/employees') ? 'Employees' : router.url.includes('/tasks') ? 'Tasks' : 'Overview' }}</strong></div>
-      <div class="topbar-actions">
-        <a class="search-shortcut" routerLink="/app/tasks" aria-label="Go to task search">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.7"/><path d="m13 13 4 4"/></svg>
-          <span>Search tasks</span><kbd>/</kbd>
+      @if (isMandatoryPasswordChange) {
+        <a class="restricted-brand" routerLink="/app/password-change" aria-label="Workroom">
+          <img class="brand-mark" src="/workroom-mark.svg" alt="" /><span>Workroom</span>
         </a>
-        <span class="topbar-divider" aria-hidden="true"></span>
-        <span class="connection-indicator" [class.connection-error]="profileError()" [attr.aria-label]="profileError() ? 'API connection error' : 'API status will be checked when loading data'"></span>
+      }
+      @if (!isMandatoryPasswordChange) {
+        <button class="mobile-menu" type="button" aria-label="Open navigation" (click)="mobileNavigationOpen.set(true)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+        </button>
+      }
+
+      <div class="breadcrumbs" aria-label="Breadcrumb">
+        @if (isPasswordChangePage) {
+          <span>Account</span><span class="crumb-separator" aria-hidden="true">/</span><strong>Change password</strong>
+        } @else {
+          <span>My workspace</span><span class="crumb-separator" aria-hidden="true">/</span><strong>{{ pageLabel }}</strong>
+        }
+      </div>
+
+      <div class="topbar-actions">
+        <div class="account-menu-container">
+          <button #accountTrigger class="account-trigger" type="button"
+            [attr.aria-expanded]="accountMenuOpen()" aria-haspopup="menu" [attr.aria-controls]="accountMenuOpen() ? 'account-menu' : null"
+            [attr.aria-label]="profile() ? 'Account: ' + profile()!.username + ', ' + roleLabel : 'Account menu'"
+            (click)="toggleAccountMenu()" (keydown)="onAccountTriggerKeydown($event)">
+            <span class="profile-avatar" aria-hidden="true">{{ initials || '…' }}</span>
+            <span class="account-trigger-copy">
+              @if (profile()) {
+                <strong>{{ profile()!.username }}</strong><small>{{ roleLabel }}</small>
+              } @else if (profileError()) {
+                <strong>Account unavailable</strong><small>Profile could not load</small>
+              } @else {
+                <strong>Loading account</strong><small>Connecting…</small>
+              }
+            </span>
+            <svg class="account-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+
+          @if (accountMenuOpen()) {
+            <div #accountMenu id="account-menu" class="account-menu" role="menu" aria-label="Account actions" (keydown)="onAccountMenuKeydown($event)">
+              <div class="account-menu-identity">
+                <span class="profile-avatar" aria-hidden="true">{{ initials || '…' }}</span>
+                <span><strong>{{ profile()?.username || 'Account' }}</strong><small>{{ profile() ? roleLabel : 'Profile unavailable' }}</small></span>
+              </div>
+              <span class="menu-separator" aria-hidden="true"></span>
+              <a class="account-menu-item" role="menuitem" routerLink="/app/password-change" (click)="closeAccountMenu()">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17c.5-3.1 2.5-4.8 6-4.8s5.5 1.7 6 4.8"/></svg>
+                <span>Change password</span>
+              </a>
+              <button class="account-menu-item sign-out-item" type="button" role="menuitem" (click)="signOut()" [disabled]="isLoggingOut()">
+                @if (isLoggingOut()) { <span class="button-spinner" aria-hidden="true"></span><span>Signing out…</span> }
+                @else { <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4.5A1.5 1.5 0 0 0 3 5.5v9A1.5 1.5 0 0 0 4.5 16H8M11 6l4 4-4 4m4-4H7"/></svg><span>Sign out</span> }
+              </button>
+            </div>
+          }
+        </div>
       </div>
     </header>
 

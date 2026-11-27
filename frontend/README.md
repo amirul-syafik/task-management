@@ -27,6 +27,9 @@ Configure PostgreSQL, RSA JWT key paths, and any initial ADMIN as described in t
 
 ## Implemented screens and flows
 
+- Workroom branding uses a local W/checkmark SVG for the favicon, sidebar, and login page. The authenticated shell keeps the existing neutral palette and compact navigation; the nonfunctional task-search shortcut and decorative connection dot were removed from the header. Task-list filtering remains available.
+- Account controls appear in a responsive top-right dropdown with initials, username, and the human-readable Administrator or Employee role. Change password reuses the existing password-change route; Sign out reuses the existing server-side logout flow. The menu supports outside-click and Escape dismissal, arrow-key navigation, focus restoration, and closes after navigation or action selection.
+- The password-change route uses the breadcrumb `Account / Change password`. The duplicate Sign out button was removed from the password form. During mandatory first-login password changes, the shell hides workspace/business navigation while keeping the account dropdown and Sign out available; the mandatory form cannot be cancelled. Voluntary changes retain Cancel.
 - Login posts `{ "username", "password" }` to `POST /api/v1/auth/login`. The access token is held in browser `sessionStorage` and sent as a Bearer token only to the configured API origin.
 - The protected app loads `GET /api/v1/users/me` to display the username and database-backed role. The profile also reports `passwordChangeRequired`.
 - Administrators can open the Employees page to list safe account details and create accounts through the ADMIN-only `/api/v1/users` endpoints. New accounts default to USER, and administrators can explicitly choose ADMIN. The supplied password is temporary; the employee must change it at first sign-in. Account passwords are not displayed again after creation.
@@ -64,6 +67,8 @@ npm test -- --watch=false
 ```
 
 The project uses standalone components, Reactive Forms, strict TypeScript and Angular template checking. No additional frontend dependencies were introduced for task management flows.
+
+The latest Phase 7B verification ran 71 Angular tests across 12 files and a production build; both passed, with no stylesheet-budget warnings. The user-confirmed cumulative results are 119 backend tests (94 Docker-independent and 25 PostgreSQL integration), 71 frontend tests, and 190 automated tests total. The user also confirmed 130 cumulative Phase 7, 7A, and 7B acceptance checks; these are acceptance results, not additional test executions in this frontend README update.
 
 ## Scope and limitations
 

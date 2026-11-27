@@ -22,7 +22,6 @@ export class PasswordChangePage implements OnDestroy {
   readonly isProfileLoading = signal(true);
   readonly profileError = signal('');
   readonly isSubmitting = signal(false);
-  readonly isLoggingOut = signal(false);
   readonly errorMessage = signal('');
   readonly currentVisible = signal(false);
   readonly newVisible = signal(false);
@@ -93,28 +92,6 @@ export class PasswordChangePage implements OnDestroy {
     if (!this.canCancel || this.isSubmitting()) return;
     this.form.reset();
     void this.router.navigateByUrl('/app/dashboard');
-  }
-
-  signOut(): void {
-    if (this.isLoggingOut()) return;
-    this.isLoggingOut.set(true);
-    this.auth.logout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.form.reset();
-        this.auth.clearSession();
-        void this.router.navigateByUrl('/login');
-      },
-      error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.form.reset();
-          this.auth.clearSession();
-          void this.router.navigateByUrl('/login');
-          return;
-        }
-        this.isLoggingOut.set(false);
-        this.errorMessage.set('Could not revoke this session. Check the API connection and try again.');
-      },
-    });
   }
 
   ngOnDestroy(): void {
