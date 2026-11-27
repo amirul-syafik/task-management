@@ -1,0 +1,52 @@
+:host { display: block; }
+.table-scroll { overflow-x: auto; border: 1px solid #e8e7e3; border-radius: 6px; background: #fff; }
+.task-table { width: 100%; border-collapse: collapse; text-align: left; }
+.task-table thead { background: #fafaf9; }
+.task-table th { height: 37px; padding: 0 10px; border-bottom: 1px solid #ecebe8; color: #8b8f98; font-size: 9.5px; font-weight: 600; letter-spacing: .025em; white-space: nowrap; }
+.task-table th:first-child, .task-table td:first-child { padding-left: 16px; }
+.task-table td { height: 58px; padding: 8px 10px; border-bottom: 1px solid #f0efed; color: #535966; font-size: 11px; vertical-align: middle; }
+.task-table tbody tr:last-child td { border-bottom: 0; }
+.task-table tbody tr:hover { background: #fcfcfb; }
+.task-cell { min-width: 215px; }
+.task-name-row { display: block; min-width: 0; }
+.task-title { display: block; overflow: hidden; color: #363b45; font-size: 11.5px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.task-description { display: block; overflow: hidden; max-width: 100%; margin: 3px 0 0; color: #898e98; font-size: 9.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.due-date, .updated-date { color: #69707c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.due-date.overdue { color: #b34a45; font-weight: 600; }
+.muted-cell { color: #a2a4ab; }
+.assignee { display: flex; align-items: center; gap: 6px; max-width: 128px; overflow: hidden; color: #626873; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.assignee-avatar { display: grid; flex: 0 0 21px; width: 21px; height: 21px; place-items: center; border: 1px solid #ebe9e5; border-radius: 50%; background: #f4f3f0; color: #606676; font-size: 8px; font-weight: 600; }
+.actions-cell { width: 145px; }
+.task-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.row-action { display: inline-flex; min-height: 29px; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 1px solid #e6e5e1; border-radius: 4px; background: #fff; color: #555d69; font: inherit; font-size: 9.5px; text-decoration: none; cursor: pointer; }
+.row-action svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
+.row-action:hover { border-color: #d6d8df; background: #fafaf9; color: #34468e; }
+.row-action:focus-visible { outline: 2px solid #6475ad; outline-offset: 2px; }
+.delete-action { color: #9c4c47; }
+.delete-action:hover { border-color: #efd3d1; background: #fff8f7; color: #8d332f; }
+.empty-cell { height: 190px !important; }
+.empty-state { display: grid; justify-items: center; gap: 6px; color: #404651; }
+.empty-mark { display: grid; width: 32px; height: 32px; place-items: center; margin-bottom: 3px; border: 1px solid #e6e5e1; border-radius: 50%; color: #979ba3; font-size: 18px; }
+.empty-state strong { font-size: 12px; font-weight: 600; }
+.empty-state p { margin: 0; color: #888d97; font-size: 10.5px; font-weight: 400; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 760px) {
+  .table-scroll { overflow: visible; border: 0; background: transparent; }
+  .task-table, .task-table tbody { display: block; width: 100%; }
+  .task-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .task-table tbody { display: grid; gap: 9px; }
+  .task-table tbody tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 9px 11px 7px; border: 1px solid #e8e7e3; border-radius: 6px; background: #fff; }
+  .task-table tbody tr:hover { background: #fff; }
+  .task-table td { display: flex; min-width: 0; height: auto; min-height: 35px; align-items: center; gap: 5px; padding: 5px 4px; border: 0; font-size: 10px; }
+  .task-table td::before { content: attr(data-label); flex: 0 0 auto; width: 52px; color: #9a9da4; font-size: 9px; }
+  .task-table td.task-cell { grid-column: 1 / -1; min-height: 49px; padding-left: 4px; }
+  .task-table td.task-cell::before { display: none; }
+  .task-cell { min-width: 0; }
+  .task-description { max-width: 100%; margin-left: 0; }
+  .task-name-row { display: grid; gap: 3px; }
+  .task-table td.actions-cell { position: static; grid-column: 1 / -1; justify-content: flex-end; margin-top: 4px; width: auto; }
+  .task-table td.actions-cell::before { display: none; }
+  .task-table td.empty-cell { display: flex; min-height: 160px; grid-column: 1 / -1; justify-content: center; padding: 12px; border: 1px solid #e8e7e3; border-radius: 6px; background: #fff; }
+  .task-table td.empty-cell::before { display: none; }
+}

@@ -18,13 +18,19 @@ public final class JwtClaimsValidator implements OAuth2TokenValidator<Jwt> {
 	@Override
 	public OAuth2TokenValidatorResult validate(Jwt jwt) {
 		Object roleClaim = jwt.getClaims().get("role");
+		Object credentialVersion = jwt.getClaims().get("cv");
 		if (!isCanonicalUuid(jwt.getSubject()) || !isCanonicalUuid(jwt.getId())
 				|| jwt.getIssuedAt() == null || jwt.getExpiresAt() == null
 				|| !jwt.getExpiresAt().isAfter(jwt.getIssuedAt())
-				|| !(roleClaim instanceof String role) || !VALID_ROLES.contains(role)) {
+				|| !(roleClaim instanceof String role) || !VALID_ROLES.contains(role)
+				|| !isLegacyOrValidCredentialVersion(credentialVersion)) {
 			return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
 		}
 		return OAuth2TokenValidatorResult.success();
+	}
+
+	private boolean isLegacyOrValidCredentialVersion(Object value) {
+		return JwtCredentialVersion.parse(value).isPresent();
 	}
 
 	private boolean isCanonicalUuid(String value) {

@@ -1,0 +1,95 @@
+<section class="tasks-page" aria-labelledby="tasks-title">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Workspace</p>
+      <h1 id="tasks-title">Tasks</h1>
+      <p class="page-subtitle">A clear view of the work you can access.</p>
+    </div>
+    <div class="heading-actions">
+    <button class="refresh-button" type="button" (click)="loadTasks()" [disabled]="isLoading()" aria-label="Refresh tasks">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 8A6.4 6.4 0 0 0 5 5.2L3.8 6.5M3.8 6.5V3.3m0 3.2H7M3.8 12a6.4 6.4 0 0 0 11.2 2.8l1.2-1.3m0 0v3.2m0-3.2H13"/></svg>
+      <span>Refresh</span>
+    </button>
+    <a class="create-button" routerLink="/app/tasks/new"><span aria-hidden="true">+</span> Create task</a>
+    </div>
+  </div>
+
+  @if (createdTaskId()) {
+    <div class="success-banner" role="status"><span class="success-mark" aria-hidden="true">✓</span><span>Task created successfully.</span><a [routerLink]="['/app/tasks', createdTaskId()]">Open task</a></div>
+  }
+  @if (deletedTaskId()) { <div class="success-banner" role="status"><span class="success-mark" aria-hidden="true">✓</span><span>Task deleted successfully.</span></div> }
+  @if (deleteSuccessMessage()) { <div class="success-banner" role="status"><span class="success-mark" aria-hidden="true">✓</span><span>{{ deleteSuccessMessage() }}</span></div> }
+
+  <section class="task-panel" aria-label="Task list">
+    <div class="panel-toolbar">
+      <div class="result-heading">
+        <h2>Task list</h2>
+        @if (page()) { <span class="result-count">{{ page()!.totalElements }}</span> }
+      </div>
+      <div class="filters">
+        <label class="search-field">
+          <span class="visually-hidden">Search tasks on this page</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.7"/><path d="m13 13 4 4"/></svg>
+          <input type="search" placeholder="Search this page" [formControl]="searchControl" (input)="updateSearch()" />
+        </label>
+        <label class="select-field">
+          <span class="visually-hidden">Filter by status</span>
+          <select [formControl]="statusControl" (change)="applyFilters()">
+            <option value="">Any status</option><option value="PENDING">Pending</option><option value="IN_PROGRESS">In progress</option><option value="COMPLETED">Completed</option>
+          </select>
+        </label>
+        <label class="select-field priority-select">
+          <span class="visually-hidden">Filter by priority</span>
+          <select [formControl]="priorityControl" (change)="applyFilters()">
+            <option value="">Any priority</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+          </select>
+        </label>
+        <label class="select-field sort-select">
+          <span class="visually-hidden">Sort tasks</span>
+          <select [formControl]="sortControl" (change)="applyFilters()">
+            <option value="createdAt,desc">Newest first</option><option value="createdAt,asc">Oldest first</option><option value="updatedAt,desc">Recently updated</option><option value="dueDate,asc">Due date</option><option value="title,asc">Title A–Z</option>
+          </select>
+        </label>
+        @if (searchQuery() || statusFilter() || priorityFilter() || sortControl.value !== 'createdAt,desc') {
+          <button class="clear-button" type="button" (click)="clearFilters()">Clear</button>
+        }
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="inline-error" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" (click)="loadTasks()">Try again</button>
+      </div>
+    }
+
+    @if (isLoading() && !page()) {
+      <div class="loading-state" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span>Loading tasks from the workspace…</span></div>
+    } @else if (page()) {
+      @if (isLoading()) { <p class="refreshing" role="status">Updating task list…</p> }
+      <app-task-table [tasks]="filteredTasks()" [profile]="profile()" (deleteRequested)="requestDelete($event)"
+        [emptyTitle]="searchQuery() ? 'No matches on this page' : 'No tasks match these filters'"
+        [emptyDescription]="searchQuery() ? 'Try another term or move to a different page.' : 'Clear a filter to see more tasks.'" />
+      <div class="pagination">
+        <span class="range-label">Showing <strong>{{ firstRow }}</strong>–<strong>{{ lastRow }}</strong> of <strong>{{ page()!.totalElements }}</strong></span>
+        <div class="page-controls">
+          <span>Page {{ pageIndex() + 1 }} of {{ page()!.totalPages || 1 }}</span>
+          <button type="button" aria-label="Previous page" (click)="previousPage()" [disabled]="page()!.first || isLoading()">‹</button>
+          <button type="button" aria-label="Next page" (click)="nextPage()" [disabled]="page()!.last || isLoading()">›</button>
+        </div>
+      </div>
+    }
+  </section>
+</section>
+
+@if (taskPendingDeletion(); as pendingTask) {
+  <div class="dialog-backdrop">
+    <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="list-delete-heading" aria-describedby="list-delete-description">
+      <span class="dialog-mark" aria-hidden="true">!</span>
+      <h2 id="list-delete-heading">Delete task?</h2>
+      <p id="list-delete-description">“{{ pendingTask.title }}” will be permanently removed.</p>
+      @if (deleteError()) { <p class="delete-error" role="alert">{{ deleteError() }} <button type="button" (click)="loadTasks()">Refresh list</button></p> }
+      <div class="dialog-actions"><button class="secondary-action" type="button" (click)="cancelDelete()" [disabled]="isDeleting()">Cancel</button><button class="delete-confirm" type="button" (click)="confirmDelete()" [disabled]="isDeleting()">{{ isDeleting() ? 'Deleting…' : 'Delete task' }}</button></div>
+    </section>
+  </div>
+}

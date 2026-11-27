@@ -10,6 +10,7 @@ import com.amirul.taskmanagement.user.User;
 import com.amirul.taskmanagement.user.UserRepository;
 import com.amirul.taskmanagement.user.UserRole;
 import com.amirul.taskmanagement.user.UsernameNormalizer;
+import com.amirul.taskmanagement.user.PasswordPolicy;
 
 @Component
 public class AdminBootstrapRunner implements ApplicationRunner {
@@ -48,10 +49,14 @@ public class AdminBootstrapRunner implements ApplicationRunner {
 		if (userRepository.existsByRole(UserRole.ADMIN)) {
 			return;
 		}
+		if (!PasswordPolicy.isValidPassword(password)) {
+			throw new IllegalStateException(
+					"Bootstrap admin password must be 12 to 72 characters and no more than 72 UTF-8 bytes");
+		}
 		var existing = userRepository.findByCanonicalUsername(username);
 		if (existing.isPresent()) {
 			throw new IllegalStateException("Bootstrap username already belongs to a non-admin account");
 		}
-		userRepository.save(new User(username, passwordEncoder.encode(password), UserRole.ADMIN));
+		userRepository.save(new User(username, passwordEncoder.encode(password), UserRole.ADMIN, true));
 	}
 }

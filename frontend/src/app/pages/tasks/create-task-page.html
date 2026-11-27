@@ -1,0 +1,11 @@
+<section class="create-page" aria-labelledby="create-title">
+  <a class="back-link" routerLink="/app/tasks"><span aria-hidden="true">←</span> Back to tasks</a>
+  <div class="page-heading">
+    <div><p class="eyebrow">Task management</p><h1 id="create-title">Create task</h1><p class="page-subtitle">Add a piece of work to your workspace.</p></div>
+  </div>
+  <section class="form-panel" aria-label="New task details">
+    <div class="panel-heading"><div><h2>Task details</h2><p>Set the essentials. You can update details later.</p></div><span class="required-note"><span aria-hidden="true">*</span> Required</span></div>
+    <app-task-editor [isSaving]="isSaving()" [serverError]="errorMessage()" [invalidFields]="invalidFields()"
+      saveLabel="Create task" (save)="createTask($event)" (cancel)="goBack()" />
+  </section>
+</section>

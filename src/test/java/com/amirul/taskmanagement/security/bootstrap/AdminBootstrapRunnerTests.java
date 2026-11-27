@@ -45,6 +45,7 @@ class AdminBootstrapRunnerTests {
 		User saved = captor.getValue();
 		assertThat(saved.getUsername()).isEqualTo("admin");
 		assertThat(saved.getRole()).isEqualTo(UserRole.ADMIN);
+		assertThat(saved.isPasswordChangeRequired()).isTrue();
 		assertThat(saved.getPasswordHash()).startsWith("$2");
 		assertThat(passwordEncoder.matches("correct-horse-battery-staple", saved.getPasswordHash())).isTrue();
 	}
@@ -67,23 +68,37 @@ class AdminBootstrapRunnerTests {
 		assertThatThrownBy(() -> new AdminBootstrapRunner(environment, userRepository, passwordEncoder).run(null))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("must be supplied together");
-		MockEnvironment passwordOnly = new MockEnvironment().withProperty("BOOTSTRAP_ADMIN_PASSWORD", "password");
+		MockEnvironment passwordOnly = new MockEnvironment().withProperty("BOOTSTRAP_ADMIN_PASSWORD", "valid-bootstrap-password");
 		assertThatThrownBy(() -> new AdminBootstrapRunner(passwordOnly, userRepository, passwordEncoder).run(null))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("must be supplied together");
 
 		MockEnvironment blank = new MockEnvironment()
 				.withProperty("BOOTSTRAP_ADMIN_USERNAME", " ")
-				.withProperty("BOOTSTRAP_ADMIN_PASSWORD", "password");
+				.withProperty("BOOTSTRAP_ADMIN_PASSWORD", "valid-bootstrap-password");
 		assertThatThrownBy(() -> new AdminBootstrapRunner(blank, userRepository, passwordEncoder).run(null))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("must be non-empty");
 	}
 
 	@Test
+	void rejectsBootstrapPasswordsOutsideTheAccountPasswordPolicy() {
+		for (String password : new String[] { "short-pass", "x".repeat(73), "é".repeat(37) }) {
+			MockEnvironment configured = new MockEnvironment()
+					.withProperty("BOOTSTRAP_ADMIN_USERNAME", "bootstrap-admin")
+					.withProperty("BOOTSTRAP_ADMIN_PASSWORD", password);
+			when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+			assertThatThrownBy(() -> new AdminBootstrapRunner(configured, userRepository, passwordEncoder).run(null))
+					.isInstanceOf(IllegalStateException.class)
+					.hasMessageContaining("12 to 72 characters");
+		}
+		verify(userRepository, never()).save(any(User.class));
+	}
+
+	@Test
 	void doesNotCreateASecondAdminAndRejectsBootstrapNameOwnedByAUser() {
 		environment.withProperty("BOOTSTRAP_ADMIN_USERNAME", "existing-user")
-				.withProperty("BOOTSTRAP_ADMIN_PASSWORD", "password");
+				.withProperty("BOOTSTRAP_ADMIN_PASSWORD", "valid-bootstrap-password");
 		when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
 		when(userRepository.findByCanonicalUsername("existing-user"))
 				.thenReturn(Optional.of(new User("existing-user", "hash", UserRole.USER)));

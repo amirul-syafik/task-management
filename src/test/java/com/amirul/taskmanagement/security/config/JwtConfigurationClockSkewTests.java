@@ -10,6 +10,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.Optional;
+
+import com.amirul.taskmanagement.user.User;
+import com.amirul.taskmanagement.user.UserRole;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 
@@ -58,7 +62,7 @@ class JwtConfigurationClockSkewTests {
 	private JwtDecoder applicationDecoder(Clock clock) {
 		RevokedTokenRepository revokedTokens = mock(RevokedTokenRepository.class);
 		UserRepository users = mock(UserRepository.class);
-		when(users.existsById(any(UUID.class))).thenReturn(true);
+		when(users.findById(any(UUID.class))).thenAnswer(invocation -> Optional.of(new User("test-user", "not-used", UserRole.USER)));
 		when(revokedTokens.existsByJtiHash(anyString())).thenReturn(false);
 		JwtRevocationValidator revocationValidator = new JwtRevocationValidator(revokedTokens, users);
 		var keyPair = TestRsaKeys.KEY_PAIR;

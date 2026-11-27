@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -61,6 +62,26 @@ class AuthenticationServiceTests {
 		assertThat(response.expiresIn()).isEqualTo(900);
 		verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
 		verify(jwtTokenService).issue(principal);
+	}
+
+	@Test
+	void issuesTheCredentialSnapshotReturnedByAuthenticationWithoutReloadingANewerVersion() {
+		var account = new com.amirul.taskmanagement.user.User("member", "old-hash",
+				com.amirul.taskmanagement.user.UserRole.USER);
+		AuthenticatedUser principalVerifiedWithOldHash = new AuthenticatedUser(account);
+		when(authenticationManager.authenticate(any())).thenAnswer(invocation -> {
+			// Model a password update committing after the provider loaded and verified this principal.
+			account.changePassword("replacement-hash");
+			return UsernamePasswordAuthenticationToken.authenticated(principalVerifiedWithOldHash, null,
+					principalVerifiedWithOldHash.getAuthorities());
+		});
+		when(jwtTokenService.issue(any(AuthenticatedUser.class)))
+				.thenReturn(new TokenResponse("signed.jwt.token", "Bearer", 900));
+
+		service.login(new LoginRequest("member", "old-password"));
+
+		assertThat(account.getCredentialVersion()).isEqualTo(1L);
+		verify(jwtTokenService).issue(argThat(principal -> principal.getCredentialVersion() == 0L));
 	}
 
 	@Test

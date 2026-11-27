@@ -8,15 +8,38 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
+
 public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificationExecutor<Task> {
+	@Override
+	@EntityGraph(attributePaths = {"createdBy", "assignedTo"})
+	Page<Task> findAll(Specification<Task> specification, Pageable pageable);
+
 	@Query("select t from Task t where t.id = :taskId and "
 			+ "(t.createdBy.id = :userId or t.assignedTo.id = :userId)")
+	@EntityGraph(attributePaths = {"createdBy", "assignedTo"})
 	Optional<Task> findVisibleByIdForUser(@Param("taskId") UUID taskId, @Param("userId") UUID userId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select t from Task t where t.id = :taskId")
+	Optional<Task> findByIdForUpdate(@Param("taskId") UUID taskId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select t from Task t where t.id = :taskId and "
+			+ "(t.createdBy.id = :userId or t.assignedTo.id = :userId)")
+	Optional<Task> findVisibleByIdForUserForUpdate(@Param("taskId") UUID taskId,
+			@Param("userId") UUID userId);
+
+	@Override
+	@EntityGraph(attributePaths = {"createdBy", "assignedTo"})
+	Optional<Task> findById(UUID id);
 
 	default Page<Task> searchForUser(UUID userId, TaskStatus status, TaskPriority priority,
 			Instant dueDateFrom, Instant dueDateTo, Pageable pageable) {

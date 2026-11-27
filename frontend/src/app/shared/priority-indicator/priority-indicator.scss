@@ -1,0 +1,18 @@
+:host { display: inline-flex; }
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: #667085;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.priority-mark { width: 0.48rem; height: 0.48rem; border: 1.5px solid currentColor; border-radius: 50%; }
+.low { color: #667085; }
+.medium { color: #986a1d; }
+.medium .priority-mark { background: #d7a848; border-color: #d7a848; }
+.high { color: #b54742; }
+.high .priority-mark { background: #c85e58; border-color: #c85e58; }

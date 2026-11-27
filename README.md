@@ -11,11 +11,20 @@ A Spring Boot REST API for authenticated task management. The project is built f
 - Jakarta Bean Validation
 - Testcontainers PostgreSQL integration tests
 
+## Repository layout
+
+- `src/main/java/com/amirul/taskmanagement/` — Spring Boot application, authentication/security, user management, task API, services, repositories, entities, DTOs, and error handling.
+- `src/main/resources/application.yaml` — datasource, Hibernate, Flyway, JWT issuer, and CORS configuration (credentials and RSA key paths come from the environment).
+- `src/main/resources/db/migration/` — ordered PostgreSQL migrations V1 through V4.
+- `src/test/java/` — backend unit tests and PostgreSQL/Testcontainers integration tests.
+- `frontend/` — Angular standalone Workroom application, its tests, and frontend documentation.
+- `postman/` — API collection and blank-placeholder local environment.
+
 ## Prerequisites
 
 - Java 17
 - PostgreSQL 16 or compatible
-- OpenSSL for generating a local RSA key pair
+- A local RSA 2048-bit key pair in PKCS#8 private and X.509 public PEM formats (Java 17 can generate these with its built-in cryptography APIs; OpenSSL is optional)
 - Docker for PostgreSQL integration tests
 - PowerShell and the included Maven Wrapper for the commands below
 
@@ -39,13 +48,13 @@ $secureDbPassword = Read-Host "Database password" -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secureDbPassword).Password
 ```
 
-At startup, Flyway applies `src/main/resources/db/migration/V1__create_users.sql`, `V2__create_tasks.sql`, and `V3__create_revoked_tokens.sql` in order and records them in its schema history. Hibernate is configured with `ddl-auto: validate`: it checks mappings against the migrated schema and does not create or update tables.
+At startup, Flyway applies `src/main/resources/db/migration/V1__create_users.sql` through `V4__require_password_change_and_add_credential_version.sql` in order and records them in its schema history. V4 adds `password_change_required` and `credential_version`; existing users receive `FALSE` and `0`, so migration does not unexpectedly lock existing accounts or invalidate their legacy tokens. Hibernate is configured with `ddl-auto: validate`: it checks mappings against the migrated schema and does not create or update tables.
 
 All database timestamps use PostgreSQL `TIMESTAMPTZ`; Hibernate JDBC timestamp handling is set to UTC. Task due dates are supplied as offset-aware ISO 8601 timestamps and represented in responses as UTC instants.
 
 ## RSA keys and JWT configuration
 
-The application requires an RSA private key for signing and a matching public key for verification. Generate a local 2048-bit key pair in the ignored `.local-secrets` directory:
+The application requires an RSA private key for signing and a matching public key for verification. Generate a local 2048-bit key pair in the ignored `.local-secrets` directory. The commands below use OpenSSL; a Java 17 `KeyPairGenerator` utility can produce the same unencrypted PKCS#8 private PEM and X.509 SubjectPublicKeyInfo public PEM when OpenSSL is unavailable.
 
 ```powershell
 New-Item -ItemType Directory -Force .local-secrets | Out-Null
@@ -72,7 +81,7 @@ $secureAdminPassword = Read-Host "Initial admin password" -AsSecureString
 $env:BOOTSTRAP_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secureAdminPassword).Password
 ```
 
-The startup runner trims and lowercases the username and stores a BCrypt password hash. It creates the ADMIN only when the database has no ADMIN. If only one variable is set, startup fails. If an ADMIN already exists, it is left unchanged; a username already held by a non-admin account causes startup to fail. After the initial account is created, remove the bootstrap values from the session:
+The startup runner trims and lowercases the username and stores a BCrypt password hash. Use a password of 12 to 72 characters and no more than 72 UTF-8 bytes. A newly bootstrapped ADMIN must change this temporary password before using business APIs. It creates the ADMIN only when the database has no ADMIN. If only one variable is set, startup fails. If an ADMIN already exists, it is left unchanged; a username already held by a non-admin account causes startup to fail. After the initial account is created, remove the bootstrap values from the session:
 
 ```powershell
 Remove-Item Env:BOOTSTRAP_ADMIN_USERNAME, Env:BOOTSTRAP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
@@ -88,17 +97,23 @@ With PostgreSQL, RSA key, and database environment variables configured:
 
 The API listens on `http://localhost:8080` by default.
 
+The Angular application is in `frontend/`. See [frontend/README.md](frontend/README.md) for Node/npm requirements, CORS setup, and startup commands. Dashboard data is derived from task-list requests; the backend does not expose a dedicated dashboard API endpoint.
+
 ## API conventions
 
-All API paths are under `/api/v1`. Except for login, requests require `Authorization: Bearer <access-token>`. There is no refresh-token flow.
+All API paths are under `/api/v1`. Except for login, requests require `Authorization: Bearer <access-token>`. There is no refresh-token flow. Newly created employee accounts are also provisioned with a temporary password and must change it before accessing business APIs.
 
 ### Authentication endpoints
 
 | Method and path | Request | Success | Notes |
 | --- | --- | --- | --- |
 | `POST /api/v1/auth/login` | `{"username":"...","password":"..."}` | `200` with `accessToken`, `tokenType`, `expiresIn` | Invalid credentials return a generic `401`; credentials are never distinguished by username existence. |
-| `GET /api/v1/users/me` | Bearer token | `200` with `id`, `username`, `role` | Returns the authenticated user's profile. |
+| `POST /api/v1/auth/change-password` | Bearer token; `{"currentPassword":"...","newPassword":"..."}` | `204 No Content` | Changes only the authenticated account password; no target ID is accepted. Current-password mismatch or unchanged password returns a safe `400`; field validation errors also return `400`. |
 | `POST /api/v1/auth/logout` | Bearer token | `204 No Content` | Revokes this access token server-side. |
+| `GET /api/v1/users/me` | Bearer token | `200` with `id`, `username`, `role`, `passwordChangeRequired` | Returns the authenticated user's profile, including persisted mandatory-change state. |
+| `GET /api/v1/users` | ADMIN | `200` with a paginated list of safe `id`, `username`, and `role` fields | Administrative employee directory. Supports `page` (default `0`) and `size` (default `100`, max `100`). |
+| `GET /api/v1/users/assignable` | Bearer token (ADMIN or USER) | `200` with a paginated list containing only `id` and `username` | Minimal account choices for assigning PENDING tasks. The authenticated account is excluded before pagination. Supports `page` (default `0`) and `size` (default `100`, max `100`). |
+| `POST /api/v1/users` | ADMIN | `201 Created` with `id`, `username`, and `role` | Creates a USER by default; ADMIN may explicitly request either supported role. Username is normalized and password is BCrypt-hashed. Duplicate usernames return `409`. New USER and ADMIN accounts must change their temporary password before business API access. |
 
 Logout stores a SHA-256 hash of the token's `jti` in `revoked_tokens`; it does not store the raw token. Each authenticated request checks that the account still exists and the token has not been revoked. Reusing a logged-out token returns `401`.
 
@@ -109,12 +124,18 @@ Logout stores a SHA-256 hash of the token's `jti` in `revoked_tokens`; it does n
 | `POST /api/v1/tasks` | ADMIN, USER | `201 Created` | Creates a PENDING, unassigned task. Creator comes from the authenticated subject. The response includes a `Location` header. |
 | `GET /api/v1/tasks` | ADMIN, USER | `200 OK` | ADMIN sees all tasks. USER sees tasks they created or are assigned to. |
 | `GET /api/v1/tasks/{id}` | ADMIN, USER | `200 OK` | USER can see only created or assigned tasks. Inaccessible and missing IDs both return `404`. |
-| `PUT /api/v1/tasks/{id}` | ADMIN; USER if creator or assignee | `200 OK` | Updates title, description, priority, and due date. Protected task fields are not request fields. |
-| `PATCH /api/v1/tasks/{id}/assignee` | ADMIN only | `200 OK` | Assigns an existing user or clears the assignee with explicit `null`. |
-| `PATCH /api/v1/tasks/{id}/status` | ADMIN; USER if creator or assignee | `200 OK` | Applies one of the supported status transitions below. |
-| `DELETE /api/v1/tasks/{id}` | ADMIN; USER if creator or assignee | `204 No Content` | Deletes only the task. |
+| `PUT /api/v1/tasks/{id}` | ADMIN; USER if creator or assignee | `200 OK` | Updates title, description, priority, and due date only while PENDING or IN_PROGRESS. COMPLETED tasks are read-only (`409`). |
+| `PATCH /api/v1/tasks/{id}/assignee` | ADMIN; USER if creator | `200 OK` | Assigns an existing user or clears the assignee with explicit `null`; only while task status is `PENDING`. COMPLETED tasks are read-only (`409`). |
+| `PATCH /api/v1/tasks/{id}/status` | ADMIN; USER if assignee for execution | `200 OK` | Requires an assignee before start; only the assignee or ADMIN may start/complete. COMPLETED tasks are read-only (`409`). |
+| `DELETE /api/v1/tasks/{id}` | ADMIN; USER if creator and PENDING | `204 No Content` | ADMIN or creator may delete PENDING; only ADMIN may delete IN_PROGRESS; no one may delete COMPLETED. |
 
-`TaskResponse` contains `id`, `title`, `description`, `status`, `priority`, `createdBy` (UUID), `assignedTo` (UUID or null), `dueDate`, `createdAt`, `updatedAt`, and `version`. Dates in responses are UTC ISO 8601 instants. No JPA entities or password hashes are returned.
+`TaskResponse` contains `id`, `title`, `description`, `status`, `priority`, `createdBy` (UUID), `createdByUsername`, `assignedTo` (UUID or null), `assignedToUsername` (nullable), `dueDate`, `createdAt`, `updatedAt`, and `version`. Dates in responses are UTC ISO 8601 instants. UUID identifiers remain available for API compatibility; display clients should show usernames. No JPA entities or password hashes are returned.
+
+### Password management
+
+The first password for a new employee account or a fresh bootstrap ADMIN is temporary. Login still returns an access token, and `/api/v1/users/me` reports `passwordChangeRequired: true`; however, the backend rejects other protected business API requests with `403` Problem Details and code `PASSWORD_CHANGE_REQUIRED`. The change-password page is allowed, as are logout and the profile request needed to render that page. A user may also change a password voluntarily when the flag is false.
+
+`POST /api/v1/auth/change-password` accepts only `currentPassword` and `newPassword`. The new password must be 12–72 characters and at most 72 UTF-8 bytes for BCrypt. The API rejects an incorrect current password and a new password equal to the current password. Passwords and hashes are never included in responses or logs. A successful request returns `204`, clears the mandatory-change flag, and increments the persisted credential version. Newly issued JWTs carry that version; every token issued to the account before the change becomes invalid, while unrelated accounts and tokens issued before V4 remain valid according to the migration's zero default. The existing JTI logout revocation remains in effect.
 
 #### Create and update fields
 
@@ -157,14 +178,18 @@ Assignment body:
 {"assigneeId":"<existing-user-uuid>"}
 ```
 
-Use `{"assigneeId":null}` to unassign. The property must be present. ADMIN users may be assignees, and the creator may also be the assignee. A nonexistent target returns `404` with a generic `Assignee not found` detail. A USER attempting assignment receives `403`.
+Use `{"assigneeId":null}` to unassign. The property must be present. The creator or ADMIN can assign, reassign, or unassign only while the task is `PENDING`; an assignee who is not the creator receives `403`. ADMIN users may be assignees, and the creator may also be the assignee. A nonexistent target returns `404` with a generic `Assignee not found` detail. Assignment acquires a row lock and checks the latest persisted task version and status. Attempts after work starts return `409`; completed tasks are read-only and return `409`.
+
+The ADMIN-only employee directory at `GET /api/v1/users` returns account ID, username, and role, never password hashes. Authenticated ADMIN and USER accounts can use `GET /api/v1/users/assignable`, which returns only account ID and username for assignment choices. The server excludes the authenticated account using the JWT subject before paging, so page counts and subsequent pages remain accurate without trusting a client-supplied identity. Both user-list endpoints accept `page` from `0` and `size` from `1` to `100` (default `100`); offsets above `100,000` are rejected. Account creation requires a nonblank username of at most `100` characters and a nonblank password of `12` to `72` characters, with no more than `72` UTF-8 bytes for BCrypt compatibility. The optional `role` field accepts only `USER` or `ADMIN` and defaults to `USER`; only an authenticated ADMIN can create an account.
 
 Supported status transitions are:
 
 - `PENDING` → `IN_PROGRESS`
 - `IN_PROGRESS` → `COMPLETED`
 
-No reopening transition is implemented. Other transitions return `400` Problem Details.
+No reopening transition is implemented. Other transitions return `400` Problem Details. A task must have an assignee before starting; even ADMIN cannot start an unassigned task (`409`, `TASK_ASSIGNEE_REQUIRED`). Only the current assignee or ADMIN can start or complete a task; a creator who is not the assignee may edit eligible task details but cannot execute the work (`403`).
+
+Task details may be edited by ADMIN, creator, or assignee while the task is `PENDING` or `IN_PROGRESS`. Once status becomes `COMPLETED`, details, assignment, status, and deletion are all blocked, including for ADMIN, with `409 Conflict` and `TASK_COMPLETED_READ_ONLY`. Deletion is lifecycle dependent: ADMIN or creator may delete a `PENDING` task; only ADMIN may delete an `IN_PROGRESS` task; no role may delete a `COMPLETED` task. Mutations acquire a task row lock before checking the current state and submitted version, so competing requests cannot use stale state to skip these rules.
 
 #### ETag and optimistic locking
 
@@ -184,15 +209,18 @@ The entity's JPA `@Version` check also protects overlapping database writes. On 
 | List tasks | All tasks | Created or assigned tasks only |
 | View task by ID | Any task | Created or assigned tasks only |
 | Update details | Any task | Created or assigned tasks only |
-| Assign/unassign | Any task | No (`403`) |
-| Change status | Any task | Created or assigned tasks only |
-| Delete | Any task | Created or assigned tasks only |
+| Assign/unassign PENDING task | Any task | Creator only; assignee-only USER gets `403` |
+| Assign/reassign/unassign IN_PROGRESS or COMPLETED task | No (`409`) | No (`409`) |
+| Change status | Any task, but it must be assigned before start | Current assignee only; creator status alone is insufficient |
+| Delete PENDING | Any task | Creator only |
+| Delete IN_PROGRESS | Any task | No (`403`) |
+| Delete COMPLETED | No (`409`) | No (`409`) |
 
 Resource-level checks use the database user and current role. USER requests for unrelated task IDs receive `404` rather than revealing that the task exists.
 
 ## Error responses and validation
 
-Application errors use RFC 9457-style Problem Details JSON (`type`, `title`, `status`, and `detail`). Bean validation failures use `400` with a generic detail and an `invalidFields` list. Malformed JSON, invalid enum values, UUID parameters, and invalid query parameters return `400`. Missing/inaccessible tasks return `404`; missing assignees return `404`; assignment forbidden to USER returns `403`; stale versions return `409`; oversized JSON returns `413`. Unexpected application or infrastructure failures return a generic `500` response without internal messages.
+Application errors use RFC 9457-style Problem Details JSON (`type`, `title`, `status`, and `detail`). Lifecycle conflicts also include a stable `code` such as `TASK_ASSIGNEE_REQUIRED`, `TASK_COMPLETED_READ_ONLY`, or `TASK_VERSION_CONFLICT`. Bean validation failures use `400` with a generic detail and an `invalidFields` list. Malformed JSON, invalid enum values, UUID parameters, and invalid query parameters return `400`. Missing/inaccessible tasks return `404`; missing assignees return `404`; execution permission failures return `403`; stale versions and lifecycle conflicts return `409`; oversized JSON returns `413`. Unexpected application or infrastructure failures return a generic `500` response without internal messages.
 
 Security failures use the same Problem Details media type. Missing or invalid bearer tokens return `401` and include `WWW-Authenticate: Bearer`.
 
@@ -200,9 +228,9 @@ Cross-origin requests are disabled by default. Set `CORS_ALLOWED_ORIGINS` to a c
 
 ## Postman
 
-Import `postman/Task-Management-API.postman_collection.json` and `postman/Task-Management-API.postman_environment.json`. Set the environment's admin/user credentials locally, select the environment, and run the ADMIN or USER folder. Login scripts save the access token. Task scripts save task IDs and derive the initial ETag from the response version when the endpoint does not return an ETag header. Update, assignment, status, and deletion requests send the stored `If-Match` value.
+Import `postman/Task-Management-API.postman_collection.json` and `postman/Task-Management-API.postman_environment.json`. Set the environment's admin/user credentials locally, select the environment, and run the ADMIN or USER folder. Login scripts save the access token. Task scripts save task IDs and derive the initial ETag from the response version when the endpoint does not return an ETag header. Update, assignment, status, and deletion requests send the stored `If-Match` value. The Account Management folder includes directory, assignable-user, account-creation, and temporary-password change requests; use only disposable accounts when running creation and first-login sequences.
 
-The Postman files contain blank credential variables only. The USER account must be provisioned by an administrator/database setup because public registration is not implemented. Set `assigneeId` to an existing user UUID before running the ADMIN assignment request.
+The Postman files contain blank credential variables only. A USER account can be provisioned by an administrator through `POST /api/v1/users`; public registration is not implemented. Provisioned accounts must change their temporary password before continuing to normal API requests. The ADMIN profile request defaults `assigneeId` to the authenticated ADMIN account ID when the variable is blank; set it to another existing account ID to demonstrate assignment to a colleague. The ADMIN flow assigns a PENDING task before starting it, verifies completed-task deletion is rejected, then creates and deletes a separate PENDING task. The USER flow self-assigns before starting, then verifies assignment locking and the USER deletion restriction for an IN_PROGRESS task.
 
 ## Tests
 
@@ -218,23 +246,38 @@ Run the complete suite with Docker available:
 ./mvnw.cmd test
 ```
 
-`TaskManagementApplicationTests` uses a PostgreSQL 16 Testcontainers container to verify migrations, PostgreSQL constraints, persistence, and HTTP flows. Docker is required; an in-memory database is not used as a substitute.
+`TaskManagementApplicationTests` uses a PostgreSQL 16 Testcontainers container to verify migrations, PostgreSQL constraints, persistence, concurrency, and HTTP flows. Docker is required; an in-memory database is not used as a substitute.
 
 For Docker-independent tests, select the unit test classes (including task, JWT, authentication, and validation tests) with Maven Surefire's `-Dtest` option. In the current development environment, the tests are run with the cached Byte Buddy agent in Surefire's `-DargLine` because Mockito's dynamic attach is restricted. That workaround is environment-specific and does not change project dependencies or the POM.
 
 The Docker-independent class selection used for the assessment suite is:
 
 ```powershell
-./mvnw.cmd '-Dtest=TaskServiceTests,TaskCreateRequestValidationTests,TaskAssigneeRequestTests,JsonRequestBodyLimitFilterTests,UsernameNormalizerTests,JwtSecurityUnitTests,AdminBootstrapRunnerTests,JwtConfigurationClockSkewTests,AuthenticationServiceTests,AuthenticationEndpointFailureTests' test
+./mvnw.cmd '-Dtest=!TaskManagementApplicationTests' test
 ```
 
 If the machine's Maven cache is locked or not writable, set `MAVEN_OPTS` to a writable Maven local repository. Where Mockito agent attachment is restricted, pass Surefire `-DargLine` with `-javaagent:<path-to-cached-byte-buddy-agent-jar>` and `-Djdk.net.URLClassPath.disableClassPathURLCheck=true`; use the cached agent version resolved by the project rather than adding a dependency.
 
-**Current verification limitation:** Docker is unavailable in the current environment, so Testcontainers/PostgreSQL integration tests have not been executed. The Docker-independent tests and compilation results are reported separately in the Phase 4 completion summary.
+### Latest acceptance evidence
+
+The following results are **user-confirmed results from the completed acceptance phases**, not tests run as part of repository finalization:
+
+- Backend: 94 Docker-independent tests and 25 PostgreSQL integration tests passed (119 total).
+- Frontend: 63 tests passed across 12 test files; production build passed.
+- Combined automated tests: 182 passed.
+- Acceptance checklists: 41 Phase 7 checks and 52 Phase 7A checks passed (93 cumulative checks).
+- PostgreSQL V4 migration, existing-account compatibility, task-record preservation, concurrent password-change protection, Postman ADMIN/USER workflows, and the Phase 7A password flows were confirmed by the user.
+
+Finalization checks run later must be reported separately. If Docker or PostgreSQL is unavailable in that environment, the Testcontainers suite cannot be independently rerun there; do not substitute an in-memory database or represent the user-confirmed results as a new execution.
+
+For this finalization pass, the available checks completed successfully: the Docker-independent Maven run executed 94 tests with no failures, the Angular run executed 63 tests across 12 files, the production build passed, Postman JSON/request-body and endpoint-inventory checks passed, and `git diff --check` passed. Docker is unavailable and no local PostgreSQL listener or database/JWT runtime configuration is present, so PostgreSQL integration tests and live Postman/API workflows were not rerun during this pass. The 25 PostgreSQL integration results above remain user-confirmed acceptance results.
 
 ## Current limitations
 
-- No public registration, password reset, or refresh-token flow.
+- No public registration, forgotten-password recovery, administrator password reset for another employee, or refresh-token flow.
 - No task deletion recovery/soft-delete; deletion is permanent.
 - No OpenAPI document is included; the README and Postman collection are the API references.
-- PostgreSQL integration tests require Docker and remain unexecuted in the current environment.
+- Existing accounts are not automatically forced to change passwords by V4; the new migration defaults the required-change flag to false and the credential version to zero.
+- JWT validation checks current account and revocation state in PostgreSQL, so authenticated API calls depend on database availability. Requests authenticated before a password change are not retroactively cancelled while already in progress.
+- Bootstrap ADMIN creation is intended for single-instance initialization; simultaneous bootstrap on multiple application instances may race.
+- Production-scale load testing, independent penetration testing, and production deployment verification are outside the completed acceptance scope.

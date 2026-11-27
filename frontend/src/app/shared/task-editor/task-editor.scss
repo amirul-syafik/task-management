@@ -1,0 +1,27 @@
+:host { display: block; }
+.task-editor { display: grid; gap: 19px; }
+.editor-field { display: grid; min-width: 0; gap: 7px; }
+.editor-field label { display: flex; align-items: baseline; gap: 4px; color: #464c57; font-size: 11px; font-weight: 600; }
+.editor-field label > span:first-child:not(.optional) { color: #596a9d; }
+.optional { margin-left: 3px; color: #989ba3; font-size: 9px; font-weight: 400; }
+.editor-field input, .editor-field textarea, .editor-field select { width: 100%; min-width: 0; border: 1px solid #dedfe3; border-radius: 5px; outline: 0; background: #fff; color: #343a45; font: inherit; font-size: 11px; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.editor-field input, .editor-field select { height: 38px; padding: 0 10px; }
+.editor-field textarea { min-height: 98px; padding: 9px 10px; resize: vertical; line-height: 1.55; }
+.editor-field input:hover, .editor-field textarea:hover, .editor-field select:hover { border-color: #c4c7ce; }
+.editor-field input:focus, .editor-field textarea:focus, .editor-field select:focus { border-color: #6475ad; box-shadow: 0 0 0 3px rgb(70 89 148 / 10%); }
+.field-invalid input, .field-invalid textarea, .field-invalid select { border-color: #bd625e; }
+.field-foot { display: flex; justify-content: space-between; gap: 8px; color: #999ca4; font-size: 9px; }
+.field-error { color: #a43d39; font-size: 9.5px; }
+.editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.editor-alert { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #efd4d2; border-radius: 5px; background: #fff8f7; color: #853b37; font-size: 10.5px; line-height: 1.45; }
+.editor-alert small { color: #98615d; font-size: 9.5px; }
+.editor-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.secondary-button, .primary-button { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #dedfe3; border-radius: 5px; background: #fff; color: #555b66; font-size: 10.5px; font-weight: 550; cursor: pointer; }
+.secondary-button:hover:not(:disabled) { background: #f7f7f5; }
+.primary-button { border-color: #34468e; background: #34468e; color: #fff; }
+.primary-button:hover:not(:disabled) { border-color: #293a7a; background: #293a7a; }
+.primary-button:disabled, .secondary-button:disabled { opacity: .6; cursor: wait; }
+.button-spinner { width: 12px; height: 12px; border: 1.5px solid rgb(255 255 255 / 45%); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .editor-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .button-spinner { animation: none; } }

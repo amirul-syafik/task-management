@@ -1,0 +1,63 @@
+<section class="employees-page" aria-labelledby="employees-title">
+  <div class="page-heading">
+    <div><p class="eyebrow">Administration</p><h1 id="employees-title">Employees</h1><p class="page-subtitle">Manage employee accounts and task assignment access.</p></div>
+    <div class="heading-actions">
+      <button class="refresh-button" type="button" (click)="loadEmployees()" [disabled]="isLoading()">Refresh</button>
+      <button class="create-button" type="button" (click)="openCreateModal()"><span aria-hidden="true">+</span> Create Employee</button>
+    </div>
+  </div>
+
+  @if (successMessage()) { <div class="success-banner" role="status"><span aria-hidden="true">✓</span>{{ successMessage() }}</div> }
+
+  <div class="employees-layout">
+    <section class="employee-panel" aria-labelledby="employee-list-title">
+      <div class="panel-heading"><div><h2 id="employee-list-title">Employee directory</h2><p>Accounts available for task assignment.</p></div>@if (page()) { <span class="count-pill">{{ page()!.totalElements }}</span> }</div>
+      @if (errorMessage()) {
+        <div class="inline-error" role="alert"><span>{{ errorMessage() }}</span><button type="button" (click)="loadEmployees()">Try again</button></div>
+      }
+      @if (isLoading() && !page()) {
+        <div class="loading-state" role="status"><span class="spinner" aria-hidden="true"></span>Loading employees…</div>
+      } @else if (page()) {
+        <div class="table-wrap"><table class="employee-table"><caption class="visually-hidden">Employee usernames and roles</caption><thead><tr><th scope="col">Username</th><th scope="col">Role</th></tr></thead><tbody>
+          @for (employee of page()!.content; track employee.id) {
+            <tr><td><span class="employee-avatar" aria-hidden="true">{{ employee.username.slice(0, 1).toUpperCase() }}</span><strong>{{ employee.username }}</strong></td><td><span class="role-badge" [class.admin-role]="employee.role === 'ADMIN'">{{ employee.role === 'ADMIN' ? 'Administrator' : 'User' }}</span></td></tr>
+          } @empty {
+            <tr><td colspan="2"><div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><strong>No employee accounts</strong><p>Create an account to make employees available for task assignment.</p></div></td></tr>
+          }
+        </tbody></table></div>
+        <div class="pagination"><span>Showing {{ page()!.totalElements === 0 ? 0 : pageIndex() * pageSize + 1 }}–{{ pageIndex() * pageSize + page()!.content.length }} of {{ page()!.totalElements }}</span><div><span>Page {{ pageIndex() + 1 }} of {{ page()!.totalPages || 1 }}</span><button type="button" aria-label="Previous page" (click)="previousPage()" [disabled]="page()!.first || isLoading()">‹</button><button type="button" aria-label="Next page" (click)="nextPage()" [disabled]="page()!.last || isLoading()">›</button></div></div>
+      }
+    </section>
+
+  </div>
+</section>
+
+@if (isCreateModalOpen()) {
+  <div class="modal-backdrop">
+    <section #employeeDialog class="employee-dialog" role="dialog" aria-modal="true" aria-labelledby="create-employee-title"
+      aria-describedby="create-employee-description" (keydown.escape)="closeCreateModal()" (keydown)="trapModalFocus($event)">
+      <header class="dialog-heading">
+        <div><p class="eyebrow">Employee account</p><h2 id="create-employee-title">Create Employee</h2><p id="create-employee-description">Add an account to your workspace.</p></div>
+        <button class="dialog-close" type="button" aria-label="Close employee form" (click)="closeCreateModal()" [disabled]="isCreating()">×</button>
+      </header>
+      @if (createError()) { <div class="inline-error create-alert" role="alert">{{ createError() }}</div> }
+      <form [formGroup]="form" (ngSubmit)="createEmployee()" novalidate>
+        <div class="field-group"><label for="employee-username">Username</label><input #employeeUsername id="employee-username" type="text" autocomplete="off" formControlName="username" maxlength="100" required [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched" />
+          <small>Usernames are trimmed and stored in lowercase.</small>
+          @if (form.controls.username.invalid && form.controls.username.touched) { <small class="field-error">Enter a nonblank username up to 100 characters.</small> }
+        </div>
+        <div class="field-group"><label for="employee-password">Temporary password</label><input id="employee-password" type="password" autocomplete="new-password" formControlName="password" maxlength="72" required [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched" />
+          <small>This is a temporary password. The employee must change it at first sign-in before accessing Workroom. Use at least 12 characters and at most 72 UTF-8 bytes.</small>
+          @if (form.controls.password.invalid && form.controls.password.touched) { <small class="field-error">Use 12–72 characters and stay within 72 UTF-8 bytes.</small> }
+        </div>
+        <div class="field-group"><label for="employee-role">System role</label><select id="employee-role" formControlName="role"><option value="USER">User</option><option value="ADMIN">Admin</option></select>
+          <small>Only ADMIN and USER system roles are available.</small>
+        </div>
+        <div class="modal-actions">
+          <button class="refresh-button" type="button" (click)="closeCreateModal()" [disabled]="isCreating()">Cancel</button>
+          <button class="create-button" type="submit" [disabled]="isCreating()">@if (isCreating()) { <span class="button-spinner" aria-hidden="true"></span> Creating… } @else { Create Employee }</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

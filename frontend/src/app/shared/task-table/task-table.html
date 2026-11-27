@@ -1,0 +1,40 @@
+<div class="table-scroll">
+  <table class="task-table">
+    <caption class="visually-hidden">Tasks and their current status, priority, due date, and assignee</caption>
+    <thead>
+      <tr><th scope="col">Task</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Assignee</th><th scope="col">Updated</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      @for (task of tasks(); track task.id) {
+        <tr>
+          <td class="task-cell" data-label="Task">
+            <div class="task-name-row"><span class="task-title">{{ task.title }}</span></div>
+            @if (task.description) { <span class="task-description">{{ task.description }}</span> }
+          </td>
+          <td data-label="Priority"><app-priority-indicator [priority]="task.priority" /></td>
+          <td data-label="Status"><app-status-badge [status]="task.status" /></td>
+          <td data-label="Due date">
+            @if (task.dueDate) {
+              <span class="due-date" title="Displayed in your local time" [class.overdue]="isOverdue(task)">{{ task.dueDate | date:'MMM d, h:mm a' }}</span>
+            } @else { <span class="muted-cell">No date</span> }
+          </td>
+          <td data-label="Assignee">
+            @if (task.assignedTo) { <span class="assignee"><span class="assignee-avatar">{{ assigneeLabel(task).slice(0, 1).toUpperCase() }}</span>{{ assigneeLabel(task) }}</span> }
+            @else { <span class="muted-cell">Unassigned</span> }
+          </td>
+          <td data-label="Updated"><span class="updated-date">{{ task.updatedAt | date:'MMM d, h:mm a' }}</span></td>
+          <td class="actions-cell" data-label="Actions">
+            <div class="task-actions">
+              @if (canDelete(task)) { <button class="row-action delete-action" type="button" [attr.aria-label]="'Delete ' + task.title" title="Delete task" (click)="deleteRequested.emit(task)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2m-6 0 1 10h6l1-10m-5 3v4m2-4v4"/></svg><span>Delete</span></button> }
+              <a class="row-action details-action" [routerLink]="['/app/tasks', task.id]" [attr.aria-label]="'View details for ' + task.title" title="View task details"><span>Details</span></a>
+            </div>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="7" class="empty-cell">
+          <div class="empty-state"><span class="empty-mark" aria-hidden="true">—</span><strong>{{ emptyTitle() }}</strong><p>{{ emptyDescription() }}</p></div>
+        </td></tr>
+      }
+    </tbody>
+  </table>
+</div>

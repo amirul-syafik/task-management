@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.amirul.taskmanagement.auth.dto.LoginRequest;
 import com.amirul.taskmanagement.auth.dto.TokenResponse;
+import com.amirul.taskmanagement.auth.dto.ChangePasswordRequest;
 import com.amirul.taskmanagement.auth.service.AuthenticationService;
+import com.amirul.taskmanagement.auth.service.PasswordChangeService;
 
 import jakarta.validation.Valid;
 
@@ -20,9 +22,11 @@ import jakarta.validation.Valid;
 public class AuthController {
 
 	private final AuthenticationService authenticationService;
+	private final PasswordChangeService passwordChangeService;
 
-	public AuthController(AuthenticationService authenticationService) {
+	public AuthController(AuthenticationService authenticationService, PasswordChangeService passwordChangeService) {
 		this.authenticationService = authenticationService;
+		this.passwordChangeService = passwordChangeService;
 	}
 
 	@PostMapping("/login")
@@ -34,5 +38,12 @@ public class AuthController {
 	public ResponseEntity<Void> logout(@AuthenticationPrincipal Jwt jwt) {
 		authenticationService.logout(jwt);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+	}
+
+	@PostMapping("/change-password")
+	public ResponseEntity<Void> changePassword(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody ChangePasswordRequest request) {
+		passwordChangeService.changeOwnPassword(java.util.UUID.fromString(jwt.getSubject()), request);
+		return ResponseEntity.noContent().build();
 	}
 }

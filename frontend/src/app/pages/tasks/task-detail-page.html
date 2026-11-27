@@ -1,0 +1,127 @@
+<section class="detail-page" aria-labelledby="detail-title">
+  <a class="back-link" routerLink="/app/tasks"><span aria-hidden="true">←</span> Back to tasks</a>
+
+  @if (isLoading()) {
+    <div class="detail-loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading task details…</div>
+  } @else if (errorMessage()) {
+    <section class="detail-state error-state" role="alert">
+      <span class="state-mark" aria-hidden="true">!</span><h1>Task unavailable</h1><p>{{ errorMessage() }}</p>
+      <a class="state-link" routerLink="/app/tasks">Return to tasks</a>
+    </section>
+  } @else if (task(); as task) {
+    <div class="detail-heading">
+      <div class="detail-title-block">
+        <p class="eyebrow">Task details</p>
+        <h1 id="detail-title">{{ task.title }}</h1>
+        <div class="heading-indicators"><app-status-badge [status]="task.status" /><app-priority-indicator [priority]="task.priority" /></div>
+      </div>
+      @if ((canManageTask() || canChangeStatus() || canDeleteTask()) && !isEditing()) {
+        <div class="heading-actions">
+          @if (nextStatus(task); as next) {
+            <button class="primary-status-action" type="button" (click)="changeStatus(next)" [disabled]="isSaving() || isDeleting()">
+              @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span> }
+              {{ next === 'IN_PROGRESS' ? 'Start task' : 'Complete task' }}
+            </button>
+          }
+          @if (canEditTask()) { <button class="secondary-action" type="button" (click)="setEditing(true)" [disabled]="isSaving() || isDeleting()">Edit details</button> }
+          @if (canDeleteTask()) { <button class="danger-action" type="button" (click)="showDeleteDialog.set(true)" [disabled]="isDeleting() || isSaving()">Delete task</button> }
+        </div>
+      }
+    </div>
+
+    @if (successMessage()) { <div class="success-banner" role="status"><span aria-hidden="true">✓</span>{{ successMessage() }}</div> }
+    @if (actionError()) {
+      <div class="action-error" role="alert"><span>{{ actionError() }}</span>
+        @if (actionError().includes('changed') || actionError().includes('Reload')) { <button type="button" (click)="loadTask()">Reload task</button> }
+      </div>
+    }
+    @if (task.status === 'COMPLETED') {
+      <div class="readonly-banner" role="status">This task is completed and read-only.</div>
+    }
+
+    @if (isEditing()) {
+      <section class="detail-panel editor-panel" aria-labelledby="edit-heading">
+        <div class="panel-heading"><div><h2 id="edit-heading">Edit task</h2><p>Changes are checked against the current task version.</p></div></div>
+        <app-task-editor [initialValue]="{ title: task.title, description: task.description, priority: task.priority, dueDate: task.dueDate }"
+          [isSaving]="isSaving()" [serverError]="actionError()" [invalidFields]="invalidFields()"
+          saveLabel="Save changes" (save)="saveDetails($event)" (cancel)="setEditing(false)" />
+      </section>
+    } @else {
+      <div class="detail-layout">
+        <div class="main-column">
+          <section class="detail-panel description-panel" aria-labelledby="description-heading">
+            <div class="panel-heading"><h2 id="description-heading">Description</h2></div>
+            @if (task.description) { <p class="description-text">{{ task.description }}</p> }
+            @else { <p class="placeholder-text">No description provided.</p> }
+          </section>
+
+          @if (canAssignTask() || task.status !== 'PENDING') {
+            <section class="detail-panel assignment-panel" aria-labelledby="assignment-heading">
+              <div class="panel-heading"><div><h2 id="assignment-heading">Assignment</h2><p>Only PENDING tasks can be assigned or unassigned.</p></div></div>
+              @if (task.assignedTo) { <p class="assignment-current">Currently assigned to {{ assigneeLabel(task) }}.</p> }
+              @else { <p class="assignment-current">Unassigned</p> }
+              @if (task.status !== 'PENDING') {
+                <p class="assignment-lock" role="status">@if (task.status === 'COMPLETED') { Assignment is locked because this task is completed. } @else { Assignment is locked because work has started. }</p>
+              } @else if (canAssignTask()) {
+                @if (!task.assignedTo || task.assignedTo !== profile()?.id) {
+                  <button class="primary-small self-assignment" type="button" (click)="assignToSelf()" [disabled]="isSaving()">Assign to me</button>
+                }
+                <div class="assignment-controls">
+                  @if (employeesError()) { <p class="field-error" role="alert">{{ employeesError() }} <button class="text-action" type="button" (click)="loadEmployees()">Retry</button></p> }
+                  @else if (employeesLoading()) { <p class="assignment-help" role="status">Loading employees…</p> }
+                  @else if (!employees().length) { <p class="assignment-help" role="status">No other employees are available for assignment.</p> }
+                  @else {
+                    <div class="assignment-form">
+                      <label class="assignee-field" for="assignee-id">Assign to another employee
+                        <select id="assignee-id" [formControl]="assigneeId">
+                          <option value="">Select an employee</option>
+                          @for (employee of employees(); track employee.id) {
+                            <option [value]="employee.id" [disabled]="employee.id === task.assignedTo">{{ employee.username }}@if (employee.id === task.assignedTo) { (current assignee) }</option>
+                          }
+                        </select>
+                      </label>
+                      <button class="primary-small" type="button" (click)="assignExistingUser()" [disabled]="!canSubmitAssignment">{{ task.assignedTo ? 'Reassign' : 'Assign' }}</button>
+                    </div>
+                    @if (employeeTotalPages() > 1) {
+                      <div class="directory-page-controls">
+                        <span>Page {{ employeePage() + 1 }} of {{ employeeTotalPages() }}</span>
+                        <button type="button" (click)="changeEmployeePage(-1)" [disabled]="employeePage() === 0 || employeesLoading()">Previous</button>
+                        <button type="button" (click)="changeEmployeePage(1)" [disabled]="employeePage() + 1 >= employeeTotalPages() || employeesLoading()">Next</button>
+                      </div>
+                    }
+                  }
+                  @if (task.assignedTo) { <button class="secondary-small" type="button" (click)="unassign()" [disabled]="isSaving() || isDeleting()">Unassign</button> }
+                </div>
+                }
+            </section>
+          }
+        </div>
+
+        <aside class="detail-panel properties-panel" aria-labelledby="properties-heading">
+          <div class="panel-heading"><h2 id="properties-heading">Properties</h2></div>
+          <dl class="property-list">
+            <div class="property-row"><dt>Status</dt><dd><app-status-badge [status]="task.status" /></dd></div>
+            <div class="property-row"><dt>Priority</dt><dd><app-priority-indicator [priority]="task.priority" /></dd></div>
+            <div class="property-row"><dt>Due date</dt><dd>@if (task.dueDate) { <time [attr.datetime]="task.dueDate" [title]="task.dueDate | date:'full'">{{ task.dueDate | date:'MMM d, y, h:mm a' }}</time> } @else { <span class="muted">No due date</span> }</dd></div>
+            <div class="property-row"><dt>Created by</dt><dd class="identity-value">{{ creatorLabel(task) }}</dd></div>
+            <div class="property-row"><dt>Assigned to</dt><dd class="identity-value">{{ assigneeLabel(task) }}</dd></div>
+            <div class="property-row"><dt>Created</dt><dd><time [attr.datetime]="task.createdAt" [title]="task.createdAt | date:'full'">{{ task.createdAt | date:'MMM d, y, h:mm a' }}</time></dd></div>
+            <div class="property-row"><dt>Last updated</dt><dd><time [attr.datetime]="task.updatedAt" [title]="task.updatedAt | date:'full'">{{ task.updatedAt | date:'MMM d, y, h:mm a' }}</time></dd></div>
+          </dl>
+          <p class="timezone-note">Dates shown in your local time.</p>
+        </aside>
+      </div>
+    }
+
+    @if (showDeleteDialog()) {
+      <div class="dialog-backdrop" (click)="$event.stopPropagation()">
+        <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-heading" aria-describedby="delete-description" (keydown.escape)="showDeleteDialog.set(false)">
+          <span class="dialog-mark" aria-hidden="true">!</span>
+          <h2 id="delete-heading">Delete this task?</h2>
+          <p id="delete-description">“{{ task.title }}” will be permanently removed. This cannot be undone.</p>
+          <div class="dialog-actions"><button class="secondary-action" type="button" (click)="showDeleteDialog.set(false)" [disabled]="isDeleting()">Cancel</button><button class="delete-confirm" type="button" (click)="confirmDelete()" [disabled]="isDeleting()">{{ isDeleting() ? 'Deleting…' : 'Delete task' }}</button></div>
+        </section>
+      </div>
+    }
+  }
+</section>

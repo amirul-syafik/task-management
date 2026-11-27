@@ -89,7 +89,7 @@ class AuthenticationEndpointFailureTests {
 	private MockMvc mvc(AuthenticationManager authenticationManager) {
 		AuthenticationService authenticationService = new AuthenticationService(authenticationManager,
 				mock(JwtTokenService.class), mock(UserRepository.class), mock(RevokedTokenRepository.class), Clock.systemUTC());
-		return MockMvcBuilders.standaloneSetup(new AuthController(authenticationService))
+		return MockMvcBuilders.standaloneSetup(new AuthController(authenticationService, mock(PasswordChangeService.class)))
 				.setControllerAdvice(new ApiExceptionHandler())
 				.build();
 	}

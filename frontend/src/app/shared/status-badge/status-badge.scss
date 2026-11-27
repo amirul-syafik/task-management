@@ -1,0 +1,19 @@
+:host { display: inline-flex; }
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.22rem 0.48rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.status-dot { width: 0.38rem; height: 0.38rem; border-radius: 50%; background: currentColor; }
+.pending { color: #667085; background: #f2f4f7; border-color: #eaecf0; }
+.in-progress { color: #3449a8; background: #eef1ff; border-color: #dfe4ff; }
+.completed { color: #27704b; background: #edf7f0; border-color: #d9ecdf; }

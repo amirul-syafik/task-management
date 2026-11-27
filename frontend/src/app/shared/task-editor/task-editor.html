@@ -1,0 +1,52 @@
+<form class="task-editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  @if (serverError()) {
+    <div class="editor-alert" role="alert">
+      <span>{{ serverError() }}</span>
+      @if (invalidFields().length) { <small>Please review: {{ invalidFields().join(', ') }}.</small> }
+    </div>
+  }
+
+  <div class="editor-field" [class.field-invalid]="(form.controls.title.invalid && form.controls.title.touched) || hasServerError('title')">
+    <label for="task-title">Title <span aria-hidden="true">*</span></label>
+    <input id="task-title" type="text" formControlName="title" maxlength="200" autocomplete="off"
+      [attr.aria-invalid]="(form.controls.title.invalid && form.controls.title.touched) || hasServerError('title')"
+      aria-describedby="task-title-help task-title-error" />
+    <div class="field-foot"><small id="task-title-help">A short, descriptive name.</small><small>{{ form.controls.title.value.length }}/200</small></div>
+    @if (form.controls.title.invalid && form.controls.title.touched) {
+      <small class="field-error" id="task-title-error">Enter a nonblank title up to 200 characters.</small>
+    }
+  </div>
+
+  <div class="editor-field" [class.field-invalid]="(form.controls.description.invalid && form.controls.description.touched) || hasServerError('description')">
+    <label for="task-description">Description <span class="optional">Optional</span></label>
+    <textarea id="task-description" formControlName="description" maxlength="10000" rows="5"
+      [attr.aria-invalid]="(form.controls.description.invalid && form.controls.description.touched) || hasServerError('description')"
+      aria-describedby="task-description-help task-description-error"></textarea>
+    <div class="field-foot"><small id="task-description-help">Include context or completion criteria.</small><small>{{ form.controls.description.value.length }}/10,000</small></div>
+    @if (form.controls.description.invalid && form.controls.description.touched) {
+      <small class="field-error" id="task-description-error">Description must be 10,000 characters or fewer.</small>
+    }
+  </div>
+
+  <div class="editor-grid">
+    <div class="editor-field" [class.field-invalid]="(form.controls.priority.invalid && form.controls.priority.touched) || hasServerError('priority')">
+      <label for="task-priority">Priority <span aria-hidden="true">*</span></label>
+      <select id="task-priority" formControlName="priority" [attr.aria-invalid]="(form.controls.priority.invalid && form.controls.priority.touched) || hasServerError('priority')">
+        <option value="">Select priority</option><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option>
+      </select>
+      @if (form.controls.priority.invalid && form.controls.priority.touched) { <small class="field-error">Choose a priority.</small> }
+    </div>
+    <div class="editor-field" [class.field-invalid]="hasServerError('dueDate')">
+      <label for="task-due-date">Due date <span class="optional">Optional · local time</span></label>
+      <input id="task-due-date" type="datetime-local" formControlName="dueDate" [attr.aria-invalid]="hasServerError('dueDate')" />
+    </div>
+  </div>
+
+  <div class="editor-actions">
+    <button class="secondary-button" type="button" (click)="cancel.emit()" [disabled]="isSaving()">Cancel</button>
+    <button class="primary-button" type="submit" [disabled]="isSaving()">
+      @if (isSaving()) { <span class="button-spinner" aria-hidden="true"></span><span>Saving…</span> }
+      @else { <span>{{ saveLabel() }}</span> }
+    </button>
+  </div>
+</form>

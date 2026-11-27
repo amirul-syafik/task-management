@@ -1,8 +1,15 @@
 HELP.md
 target/
+/maven-repository/
+/maven-repository-*/
+.m2/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+# Logs and local test output
+*.log
+/logs/
 
 ### STS ###
 .apt_generated

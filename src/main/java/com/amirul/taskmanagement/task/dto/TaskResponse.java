@@ -14,7 +14,9 @@ public record TaskResponse(
 		TaskStatus status,
 		TaskPriority priority,
 		UUID createdBy,
+		String createdByUsername,
 		UUID assignedTo,
+		String assignedToUsername,
 		Instant dueDate,
 		Instant createdAt,
 		Instant updatedAt,
@@ -23,7 +25,9 @@ public record TaskResponse(
 	public static TaskResponse from(Task task) {
 		return new TaskResponse(task.getId(), task.getTitle(), task.getDescription(), task.getStatus(),
 				task.getPriority(), task.getCreatedBy().getId(),
+				task.getCreatedBy().getUsername(),
 				task.getAssignedTo() == null ? null : task.getAssignedTo().getId(),
+				task.getAssignedTo() == null ? null : task.getAssignedTo().getUsername(),
 				task.getDueDate(), task.getCreatedAt(), task.getUpdatedAt(), task.getVersion());
 	}
 }

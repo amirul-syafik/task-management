@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.math.BigInteger;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
@@ -61,6 +62,7 @@ class JwtSecurityUnitTests {
 		assertThat(decoded.getExpiresAt()).isEqualTo(NOW.plusSeconds(900));
 		assertThat(UUID.fromString(decoded.getId())).isNotNull();
 		assertThat(decoded.getClaimAsString("role")).isEqualTo("ADMIN");
+		assertThat(((Number) decoded.getClaim("cv")).longValue()).isZero();
 		assertThat(decoded.getHeaders().get("alg")).isEqualTo("RS256");
 		assertThat(decoded.getClaims()).doesNotContainKeys("password", "password_hash", "email");
 	}
@@ -105,7 +107,7 @@ class JwtSecurityUnitTests {
 		UUID userId = UUID.randomUUID();
 		String jti = UUID.randomUUID().toString();
 		Jwt jwt = jwt(userId, jti);
-		when(users.existsById(userId)).thenReturn(true);
+		when(users.findById(userId)).thenReturn(java.util.Optional.of(new com.amirul.taskmanagement.user.User("alice", "hash", com.amirul.taskmanagement.user.UserRole.USER)));
 		when(revokedTokens.existsByJtiHash(JtiHasher.sha256(jti))).thenReturn(true);
 
 		OAuth2TokenValidatorResult revoked = new JwtRevocationValidator(revokedTokens, users).validate(jwt);
@@ -113,7 +115,7 @@ class JwtSecurityUnitTests {
 		verify(revokedTokens).existsByJtiHash(JtiHasher.sha256(jti));
 
 		when(revokedTokens.existsByJtiHash(JtiHasher.sha256(jti))).thenReturn(false);
-		when(users.existsById(userId)).thenReturn(false);
+		when(users.findById(userId)).thenReturn(java.util.Optional.empty());
 		assertThat(new JwtRevocationValidator(revokedTokens, users).validate(jwt).hasErrors()).isTrue();
 	}
 
@@ -122,7 +124,7 @@ class JwtSecurityUnitTests {
 		RevokedTokenRepository revokedTokens = mock(RevokedTokenRepository.class);
 		UserRepository users = mock(UserRepository.class);
 		UUID userId = UUID.randomUUID();
-		when(users.existsById(userId)).thenThrow(new DataAccessResourceFailureException("database unavailable"));
+		when(users.findById(userId)).thenThrow(new DataAccessResourceFailureException("database unavailable"));
 
 		assertThatThrownBy(() -> new JwtRevocationValidator(revokedTokens, users).validate(jwt(userId, UUID.randomUUID().toString())))
 				.isInstanceOf(AuthenticationServiceException.class);
@@ -134,7 +136,7 @@ class JwtSecurityUnitTests {
 		UserRepository users = mock(UserRepository.class);
 		UUID userId = UUID.randomUUID();
 		String jti = UUID.randomUUID().toString();
-		when(users.existsById(userId)).thenReturn(true);
+		when(users.findById(userId)).thenReturn(java.util.Optional.of(new com.amirul.taskmanagement.user.User("alice", "hash", com.amirul.taskmanagement.user.UserRole.USER)));
 		when(revokedTokens.existsByJtiHash(JtiHasher.sha256(jti)))
 				.thenThrow(new DataAccessResourceFailureException("database unavailable"));
 
@@ -146,6 +148,64 @@ class JwtSecurityUnitTests {
 	void jtiHashIsLowercaseSha256Hex() {
 		assertThat(JtiHasher.sha256("abc"))
 				.isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+	}
+
+	@Test
+	void credentialVersionInvalidatesOnlyTokensForTheChangedAccountAndAcceptsLegacyZero() {
+		RevokedTokenRepository revokedTokens = mock(RevokedTokenRepository.class);
+		UserRepository users = mock(UserRepository.class);
+		UUID changedUserId = UUID.randomUUID();
+		UUID otherUserId = UUID.randomUUID();
+		var changedUser = new com.amirul.taskmanagement.user.User("changed", "old-hash", com.amirul.taskmanagement.user.UserRole.USER);
+		changedUser.changePassword("new-hash");
+		when(users.findById(changedUserId)).thenReturn(java.util.Optional.of(changedUser));
+		when(users.findById(otherUserId)).thenReturn(java.util.Optional.of(
+				new com.amirul.taskmanagement.user.User("other", "hash", com.amirul.taskmanagement.user.UserRole.ADMIN)));
+		when(revokedTokens.existsByJtiHash(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
+
+		assertThat(new JwtRevocationValidator(revokedTokens, users)
+				.validate(jwt(changedUserId, UUID.randomUUID().toString())).hasErrors()).isTrue();
+		assertThat(new JwtRevocationValidator(revokedTokens, users)
+				.validate(jwt(otherUserId, UUID.randomUUID().toString())).hasErrors()).isFalse();
+	}
+
+	@Test
+	void legacyTokenIsAcceptedOnlyAtCredentialVersionZeroAndRejectedAfterPasswordChange() {
+		RevokedTokenRepository revokedTokens = mock(RevokedTokenRepository.class);
+		UserRepository users = mock(UserRepository.class);
+		UUID userId = UUID.randomUUID();
+		var account = new com.amirul.taskmanagement.user.User("legacy", "old-hash",
+				com.amirul.taskmanagement.user.UserRole.USER);
+		when(users.findById(userId)).thenReturn(java.util.Optional.of(account));
+		when(revokedTokens.existsByJtiHash(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
+		var validator = new JwtRevocationValidator(revokedTokens, users);
+		Jwt legacyToken = jwt(userId, UUID.randomUUID().toString());
+
+		assertThat(validator.validate(legacyToken).hasErrors()).isFalse();
+		account.changePassword("new-hash");
+		assertThat(validator.validate(legacyToken).hasErrors()).isTrue();
+		assertThat(validator.validate(jwtWithCredentialVersion(userId, UUID.randomUUID().toString(), 0L)).hasErrors()).isTrue();
+		assertThat(validator.validate(jwtWithCredentialVersion(userId, UUID.randomUUID().toString(), 1L)).hasErrors()).isFalse();
+	}
+
+	@Test
+	void rejectsMalformedNegativeFractionalAndOutOfRangeCredentialVersionClaims() {
+		JwtClaimsValidator validator = new JwtClaimsValidator();
+		for (Object invalidClaim : new Object[] {
+				-1L, 1.5d, 0.0d, "0", BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE) }) {
+			assertThat(validator.validate(jwtWithCredentialVersion(UUID.randomUUID(), UUID.randomUUID().toString(), invalidClaim))
+					.hasErrors()).as("claim %s should be rejected", invalidClaim).isTrue();
+		}
+	}
+
+	@Test
+	void revocationValidatorSafelyRejectsMalformedCredentialVersionClaims() {
+		RevokedTokenRepository revokedTokens = mock(RevokedTokenRepository.class);
+		UserRepository users = mock(UserRepository.class);
+		Jwt malformed = jwtWithCredentialVersion(UUID.randomUUID(), UUID.randomUUID().toString(), "0");
+
+		assertThat(new JwtRevocationValidator(revokedTokens, users).validate(malformed).hasErrors()).isTrue();
+		org.mockito.Mockito.verifyNoInteractions(users, revokedTokens);
 	}
 
 	@Test
@@ -195,6 +255,19 @@ class JwtSecurityUnitTests {
 				.issuedAt(NOW)
 				.expiresAt(NOW.plusSeconds(900))
 				.claim("role", "USER")
+				.build();
+	}
+
+	private Jwt jwtWithCredentialVersion(UUID userId, String jti, Object credentialVersion) {
+		return Jwt.withTokenValue("not-persisted")
+				.header("alg", "RS256")
+				.issuer(ISSUER)
+				.subject(userId.toString())
+				.claim("jti", jti)
+				.issuedAt(NOW)
+				.expiresAt(NOW.plusSeconds(900))
+				.claim("role", "USER")
+				.claim("cv", credentialVersion)
 				.build();
 	}
 

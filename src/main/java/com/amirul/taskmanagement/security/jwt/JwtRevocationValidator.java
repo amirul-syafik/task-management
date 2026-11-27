@@ -37,8 +37,13 @@ public class JwtRevocationValidator implements OAuth2TokenValidator<Jwt> {
 		} catch (IllegalArgumentException | NullPointerException exception) {
 			return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
 		}
+		var credentialVersion = JwtCredentialVersion.parse(jwt.getClaims().get("cv"));
+		if (credentialVersion.isEmpty()) {
+			return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
+		}
 		try {
-			if (!userRepository.existsById(userId)
+			var account = userRepository.findById(userId);
+			if (account.isEmpty() || account.get().getCredentialVersion() != credentialVersion.getAsLong()
 					|| revokedTokenRepository.existsByJtiHash(JtiHasher.sha256(jwt.getId()))) {
 				return OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
 			}

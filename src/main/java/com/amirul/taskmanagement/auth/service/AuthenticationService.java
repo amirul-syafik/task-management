@@ -80,6 +80,6 @@ public class AuthenticationService {
 	public UserProfileResponse currentUser(UUID userId) {
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new AuthenticationServiceException("Authenticated account is unavailable"));
-		return new UserProfileResponse(user.getId(), user.getUsername(), user.getRole());
+		return new UserProfileResponse(user.getId(), user.getUsername(), user.getRole(), user.isPasswordChangeRequired());
 	}
 }

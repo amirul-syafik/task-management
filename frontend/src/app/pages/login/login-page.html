@@ -1,0 +1,72 @@
+<main class="login-page">
+  <section class="login-story" aria-labelledby="story-title">
+    <a class="brand" routerLink="/login" aria-label="Workroom home">
+      <span class="brand-mark" aria-hidden="true">W</span><span>Workroom</span>
+    </a>
+    <div class="story-content">
+      <p class="eyebrow">A calmer way to move work forward</p>
+      <h1 id="story-title">Make progress<br />visible to everyone.</h1>
+      <p class="story-copy">Keep priorities clear, decisions close to the work, and the next step easy to find.</p>
+      <div class="story-rule" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="story-caption">One workspace for the work that matters.</p>
+    </div>
+    <div class="story-footer"><span>WORKROOM</span><span>TEAM OPERATIONS</span></div>
+  </section>
+
+  <section class="login-panel" aria-labelledby="login-title">
+    <div class="login-card">
+      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">W</span><span>Workroom</span></div>
+      <div class="form-heading">
+        <p class="eyebrow">Your workspace</p>
+        <h2 id="login-title">Welcome back</h2>
+        <p>Sign in with your team account to continue.</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        @if (passwordChangedMessage()) {
+          <div class="form-success" role="status">Password changed successfully. Sign in with your new password.</div>
+        }
+        @if (errorMessage()) {
+          <div class="form-alert" role="alert">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v4M10 13.5h.01"/></svg>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+
+        <div class="field-group">
+          <label for="username">Username</label>
+          <input id="username" type="text" autocomplete="username" formControlName="username"
+            [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched"
+            [attr.aria-describedby]="form.controls.username.invalid && form.controls.username.touched ? 'username-error' : null" />
+          @if (form.controls.username.invalid && form.controls.username.touched) {
+            <span class="field-error" id="username-error">Enter your username to continue.</span>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="password">Password</label>
+          <div class="password-input">
+            <input id="password" [type]="passwordVisible() ? 'text' : 'password'" autocomplete="current-password"
+              formControlName="password" [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+              [attr.aria-describedby]="form.controls.password.invalid && form.controls.password.touched ? 'password-error' : null" />
+            <button class="visibility-button" type="button" (click)="passwordVisible.update((visible) => !visible)"
+              [attr.aria-label]="passwordVisible() ? 'Hide password' : 'Show password'">
+              @if (passwordVisible()) { <span>Hide</span> } @else { <span>Show</span> }
+            </button>
+          </div>
+          @if (form.controls.password.invalid && form.controls.password.touched) {
+            <span class="field-error" id="password-error">Enter your password to continue.</span>
+          }
+        </div>
+
+        <button class="submit-button" type="submit" [disabled]="isSubmitting()">
+          @if (isSubmitting()) { <span class="spinner" aria-hidden="true"></span><span>Signing in…</span> }
+          @else { <span>Sign in</span><span aria-hidden="true">→</span> }
+        </button>
+      </form>
+
+      <p class="security-note"><span class="lock-icon" aria-hidden="true">⌑</span> Your sign-in is secured by your organization.</p>
+    </div>
+    <footer class="login-footer"><span>© {{ currentYear }} Workroom</span><span>Sign-in managed by your workspace admin</span></footer>
+  </section>
+</main>

@@ -19,6 +19,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import tools.jackson.databind.ObjectMapper;
+import com.amirul.taskmanagement.security.http.PasswordChangeRequiredFilter;
+import com.amirul.taskmanagement.user.UserRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -53,7 +57,7 @@ public class SecurityConfiguration {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-			SecurityProblemHandlers problemHandlers) throws Exception {
+			SecurityProblemHandlers problemHandlers, UserRepository userRepository, ObjectMapper objectMapper) throws Exception {
 		http
 				.csrf(csrf -> csrf.disable())
 				.cors(Customizer.withDefaults())
@@ -67,6 +71,7 @@ public class SecurityConfiguration {
 				.oauth2ResourceServer(resourceServer -> resourceServer
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
 						.authenticationEntryPoint(problemHandlers));
+		http.addFilterAfter(new PasswordChangeRequiredFilter(userRepository, objectMapper), BearerTokenAuthenticationFilter.class);
 		return http.build();
 	}
 

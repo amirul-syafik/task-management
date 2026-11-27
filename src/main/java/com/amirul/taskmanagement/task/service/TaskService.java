@@ -89,7 +89,8 @@ public class TaskService {
 	public TaskResponse updateTask(UUID authenticatedUserId, UUID taskId, long expectedVersion,
 			TaskUpdateRequest request) {
 		User actor = findAuthenticatedUser(authenticatedUserId);
-		Task task = findTaskForActor(actor, taskId);
+		Task task = findTaskForActorForUpdate(actor, taskId);
+		ensureNotCompleted(task);
 		checkVersion(task, expectedVersion);
 		task.updateDetails(request.title(), request.description(), request.priority(),
 				request.dueDate() == null ? null : request.dueDate().toInstant());
@@ -100,10 +101,18 @@ public class TaskService {
 	public TaskResponse assignTask(UUID authenticatedUserId, UUID taskId, long expectedVersion,
 			TaskAssigneeRequest request) {
 		User actor = findAuthenticatedUser(authenticatedUserId);
-		if (actor.getRole() != UserRole.ADMIN) {
+		Task task = actor.getRole() == UserRole.ADMIN
+				? taskRepository.findByIdForUpdate(taskId).orElseThrow(TaskNotFoundException::new)
+				: taskRepository.findVisibleByIdForUserForUpdate(taskId, actor.getId())
+						.orElseThrow(TaskNotFoundException::new);
+		ensureNotCompleted(task);
+		boolean creator = task.getCreatedBy().getId().equals(actor.getId());
+		if (actor.getRole() != UserRole.ADMIN && !creator) {
 			throw new TaskPermissionDeniedException();
 		}
-		Task task = taskRepository.findById(taskId).orElseThrow(TaskNotFoundException::new);
+		if (task.getStatus() != TaskStatus.PENDING) {
+			throw new TaskAssignmentLockedException(task.getStatus() == TaskStatus.COMPLETED);
+		}
 		checkVersion(task, expectedVersion);
 		User assignee = request.assigneeId() == null ? null
 				: userRepository.findById(request.assigneeId()).orElseThrow(TaskAssigneeNotFoundException::new);
@@ -115,8 +124,21 @@ public class TaskService {
 	public TaskResponse changeTaskStatus(UUID authenticatedUserId, UUID taskId, long expectedVersion,
 			TaskStatusUpdateRequest request) {
 		User actor = findAuthenticatedUser(authenticatedUserId);
-		Task task = findTaskForActor(actor, taskId);
+		Task task = findTaskForActorForUpdate(actor, taskId);
+		ensureNotCompleted(task);
 		checkVersion(task, expectedVersion);
+		if (request.status() == TaskStatus.IN_PROGRESS && task.getStatus() == TaskStatus.PENDING) {
+			if (task.getAssignedTo() == null) {
+				throw new TaskAssigneeRequiredException();
+			}
+			if (!isAdmin(actor) && !task.getAssignedTo().getId().equals(actor.getId())) {
+				throw new TaskExecutionPermissionDeniedException();
+			}
+		} else if (request.status() == TaskStatus.COMPLETED && task.getStatus() == TaskStatus.IN_PROGRESS
+				&& !isAdmin(actor) && (task.getAssignedTo() == null
+						|| !task.getAssignedTo().getId().equals(actor.getId()))) {
+			throw new TaskExecutionPermissionDeniedException();
+		}
 		if (!task.transitionTo(request.status())) {
 			throw new InvalidTaskStatusTransitionException();
 		}
@@ -126,18 +148,37 @@ public class TaskService {
 	@Transactional
 	public void deleteTask(UUID authenticatedUserId, UUID taskId, long expectedVersion) {
 		User actor = findAuthenticatedUser(authenticatedUserId);
-		Task task = findTaskForActor(actor, taskId);
+		Task task = findTaskForActorForUpdate(actor, taskId);
+		ensureNotCompleted(task);
+		if (task.getStatus() == TaskStatus.IN_PROGRESS && !isAdmin(actor)) {
+			throw new TaskDeletePermissionDeniedException();
+		}
+		if (task.getStatus() == TaskStatus.PENDING && !isAdmin(actor)
+				&& !task.getCreatedBy().getId().equals(actor.getId())) {
+			throw new TaskDeletePermissionDeniedException();
+		}
 		checkVersion(task, expectedVersion);
 		taskRepository.delete(task);
 		taskRepository.flush();
 	}
 
-	private Task findTaskForActor(User actor, UUID taskId) {
+	private Task findTaskForActorForUpdate(User actor, UUID taskId) {
 		return actor.getRole() == UserRole.ADMIN
-				? taskRepository.findById(taskId).orElseThrow(TaskNotFoundException::new)
-				: taskRepository.findVisibleByIdForUser(taskId, actor.getId())
+				? taskRepository.findByIdForUpdate(taskId).orElseThrow(TaskNotFoundException::new)
+				: taskRepository.findVisibleByIdForUserForUpdate(taskId, actor.getId())
 						.orElseThrow(TaskNotFoundException::new);
 	}
+
+	private boolean isAdmin(User actor) {
+		return actor.getRole() == UserRole.ADMIN;
+	}
+
+	private void ensureNotCompleted(Task task) {
+		if (task.getStatus() == TaskStatus.COMPLETED) {
+			throw new CompletedTaskReadOnlyException();
+		}
+	}
+
 
 	private void checkVersion(Task task, long expectedVersion) {
 		if (task.getVersion() != expectedVersion) {

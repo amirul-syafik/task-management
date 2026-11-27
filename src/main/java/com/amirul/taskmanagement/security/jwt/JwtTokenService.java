@@ -42,6 +42,7 @@ public class JwtTokenService {
 				.expiresAt(expiresAt)
 				.id(UUID.randomUUID().toString())
 				.claim("role", user.getRole())
+				.claim("cv", user.getCredentialVersion())
 				.build();
 		JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).build();
 		String accessToken = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

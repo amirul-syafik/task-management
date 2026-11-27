@@ -187,7 +187,7 @@ class TaskServiceTests {
 		Task task = new Task("Old title", "Old description", TaskStatus.IN_PROGRESS,
 				TaskPriority.LOW, creator, assignee, null);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 		when(taskRepository.saveAndFlush(task)).thenReturn(task);
 		OffsetDateTime dueDate = OffsetDateTime.parse("2027-03-10T12:00:00+08:00");
 
@@ -211,7 +211,7 @@ class TaskServiceTests {
 		User actor = user(userId, UserRole.USER);
 		Task ownTask = new Task("Own", null, TaskStatus.PENDING, TaskPriority.LOW, actor, null, null);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.of(ownTask));
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.of(ownTask));
 		when(taskRepository.saveAndFlush(ownTask)).thenReturn(ownTask);
 
 		assertThat(taskService.updateTask(userId, taskId, 0,
@@ -220,7 +220,7 @@ class TaskServiceTests {
 
 		Task assignedTask = new Task("Assigned", null, TaskStatus.PENDING, TaskPriority.LOW,
 				user(UUID.randomUUID(), UserRole.USER), actor, null);
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.of(assignedTask));
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.of(assignedTask));
 		when(taskRepository.saveAndFlush(assignedTask)).thenReturn(assignedTask);
 		assertThat(taskService.updateTask(userId, taskId, 0,
 				new TaskUpdateRequest("Edited assigned", null, TaskPriority.MEDIUM, null)).title())
@@ -233,7 +233,7 @@ class TaskServiceTests {
 		UUID taskId = UUID.randomUUID();
 		User actor = user(userId, UserRole.USER);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.empty());
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> taskService.updateTask(userId, taskId, 0,
 				new TaskUpdateRequest("Title", null, TaskPriority.LOW, null)))
@@ -248,7 +248,7 @@ class TaskServiceTests {
 		Task task = mock(Task.class);
 		when(task.getVersion()).thenReturn(4L);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 
 		assertThatThrownBy(() -> taskService.updateTask(adminId, taskId, 3,
 				new TaskUpdateRequest("Title", null, TaskPriority.LOW, null)))
@@ -266,11 +266,11 @@ class TaskServiceTests {
 		User creator = user(UUID.randomUUID(), UserRole.USER);
 		User firstAssignee = user(firstAssigneeId, UserRole.ADMIN);
 		User nextAssignee = user(nextAssigneeId, UserRole.USER);
-		Task task = new Task("Task", null, TaskStatus.IN_PROGRESS, TaskPriority.LOW, creator, null, null);
+		Task task = new Task("Task", null, TaskStatus.PENDING, TaskPriority.LOW, creator, null, null);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
 		when(userRepository.findById(firstAssigneeId)).thenReturn(Optional.of(firstAssignee));
 		when(userRepository.findById(nextAssigneeId)).thenReturn(Optional.of(nextAssignee));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 		when(taskRepository.saveAndFlush(task)).thenReturn(task);
 
 		taskService.assignTask(adminId, taskId, 0, new TaskAssigneeRequest(firstAssigneeId));
@@ -281,18 +281,19 @@ class TaskServiceTests {
 
 		assertThat(response.assignedTo()).isNull();
 		assertThat(task.getCreatedBy()).isSameAs(creator);
-		assertThat(task.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
+		assertThat(task.getStatus()).isEqualTo(TaskStatus.PENDING);
 	}
 
 	@Test
-	void userCannotAssignAndMissingAssigneeIsNotFound() {
+	void taskCreatorCanAssignAndMissingAssigneeIsNotFound() {
 		UUID userId = UUID.randomUUID();
 		UUID taskId = UUID.randomUUID();
 		User user = user(userId, UserRole.USER);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-		assertThatThrownBy(() -> taskService.assignTask(userId, taskId, 0, new TaskAssigneeRequest(null)))
-				.isInstanceOf(TaskPermissionDeniedException.class);
-		verify(taskRepository, never()).findById(taskId);
+		Task ownTask = new Task("Own", null, TaskStatus.PENDING, TaskPriority.LOW, user, null, null);
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.of(ownTask));
+		when(taskRepository.saveAndFlush(ownTask)).thenReturn(ownTask);
+		assertThat(taskService.assignTask(userId, taskId, 0, new TaskAssigneeRequest(null)).assignedTo()).isNull();
 
 		UUID adminId = UUID.randomUUID();
 		UUID nonexistentAssignee = UUID.randomUUID();
@@ -300,10 +301,81 @@ class TaskServiceTests {
 		Task task = new Task("Task", null, TaskStatus.PENDING, TaskPriority.LOW, user, null, null);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
 		when(userRepository.findById(nonexistentAssignee)).thenReturn(Optional.empty());
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 		assertThatThrownBy(() -> taskService.assignTask(adminId, taskId, 0,
 				new TaskAssigneeRequest(nonexistentAssignee)))
 				.isInstanceOf(TaskAssigneeNotFoundException.class);
+	}
+
+	@Test
+	void creatorCanAssignToThemselfOrAnotherExistingAccount() {
+		UUID creatorId = UUID.randomUUID();
+		UUID taskId = UUID.randomUUID();
+		UUID targetId = UUID.randomUUID();
+		User creator = user(creatorId, UserRole.USER);
+		User adminTarget = user(targetId, UserRole.ADMIN);
+		Task task = new Task("Own", null, TaskStatus.PENDING, TaskPriority.LOW, creator, null, null);
+		when(userRepository.findById(creatorId)).thenReturn(Optional.of(creator));
+		when(userRepository.findById(targetId)).thenReturn(Optional.of(adminTarget));
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, creatorId)).thenReturn(Optional.of(task));
+		when(taskRepository.saveAndFlush(task)).thenReturn(task);
+
+		taskService.assignTask(creatorId, taskId, 0, new TaskAssigneeRequest(creatorId));
+		assertThat(task.getAssignedTo()).isSameAs(creator);
+		taskService.assignTask(creatorId, taskId, 0, new TaskAssigneeRequest(targetId));
+		assertThat(task.getAssignedTo()).isSameAs(adminTarget);
+	}
+
+	@Test
+	void assignedUserWhoIsNotCreatorCannotReassign() {
+		UUID actorId = UUID.randomUUID();
+		UUID taskId = UUID.randomUUID();
+		User actor = user(actorId, UserRole.USER);
+		Task task = new Task("Assigned", null, TaskStatus.PENDING, TaskPriority.LOW,
+				user(UUID.randomUUID(), UserRole.USER), actor, null);
+		when(userRepository.findById(actorId)).thenReturn(Optional.of(actor));
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, actorId)).thenReturn(Optional.of(task));
+
+		assertThatThrownBy(() -> taskService.assignTask(actorId, taskId, 0, new TaskAssigneeRequest(null)))
+				.isInstanceOf(TaskPermissionDeniedException.class);
+		verify(taskRepository, never()).saveAndFlush(any(Task.class));
+	}
+
+	@Test
+	void assignmentIsLockedForEveryRoleAfterWorkStartsOrCompletes() {
+		UUID adminId = UUID.randomUUID();
+		UUID creatorId = UUID.randomUUID();
+		User admin = user(adminId, UserRole.ADMIN);
+		User creator = user(creatorId, UserRole.USER);
+		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+		when(userRepository.findById(creatorId)).thenReturn(Optional.of(creator));
+		for (TaskStatus status : List.of(TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED)) {
+			for (User actor : List.of(admin, creator)) {
+				UUID taskId = UUID.randomUUID();
+				Task task = new Task("Locked", null, status, TaskPriority.LOW, creator, null, null);
+				when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
+				when(taskRepository.findVisibleByIdForUserForUpdate(taskId, creatorId)).thenReturn(Optional.of(task));
+				assertThatThrownBy(() -> taskService.assignTask(actor.getId(), taskId, 0,
+						new TaskAssigneeRequest(UUID.randomUUID())))
+						.isInstanceOf(status == TaskStatus.COMPLETED
+								? CompletedTaskReadOnlyException.class : TaskAssignmentLockedException.class);
+			}
+		}
+		verify(taskRepository, never()).saveAndFlush(any(Task.class));
+	}
+
+	@Test
+	void staleVersionPreventsAssignmentMutation() {
+		UUID adminId = UUID.randomUUID();
+		UUID taskId = UUID.randomUUID();
+		User admin = user(adminId, UserRole.ADMIN);
+		Task task = new Task("Pending", null, TaskStatus.PENDING, TaskPriority.LOW, admin, null, null);
+		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
+
+		assertThatThrownBy(() -> taskService.assignTask(adminId, taskId, 2, new TaskAssigneeRequest(null)))
+				.isInstanceOf(TaskVersionConflictException.class);
+		verify(taskRepository, never()).saveAndFlush(any(Task.class));
 	}
 
 	@Test
@@ -312,7 +384,7 @@ class TaskServiceTests {
 		UUID taskId = UUID.randomUUID();
 		User admin = user(adminId, UserRole.ADMIN);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.empty());
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> taskService.assignTask(adminId, taskId, 0, new TaskAssigneeRequest(null)))
 				.isInstanceOf(TaskNotFoundException.class);
@@ -323,20 +395,29 @@ class TaskServiceTests {
 		UUID adminId = UUID.randomUUID();
 		UUID userId = UUID.randomUUID();
 		UUID taskId = UUID.randomUUID();
+		UUID legacyTaskId = UUID.randomUUID();
 		User admin = user(adminId, UserRole.ADMIN);
 		User actor = user(userId, UserRole.USER);
 		Task adminTask = new Task("Admin task", null, TaskStatus.PENDING, TaskPriority.LOW, actor, null, null);
 		Task userTask = new Task("User task", null, TaskStatus.IN_PROGRESS, TaskPriority.LOW, actor, null, null);
+		Task legacyUnassignedTask = new Task("Legacy task", null, TaskStatus.IN_PROGRESS, TaskPriority.LOW, actor, null, null);
+		adminTask.assignTo(admin);
+		userTask.assignTo(actor);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(adminTask));
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.of(userTask));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(adminTask));
+		when(taskRepository.findByIdForUpdate(legacyTaskId)).thenReturn(Optional.of(legacyUnassignedTask));
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.of(userTask));
 		when(taskRepository.saveAndFlush(any(Task.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		assertThat(taskService.changeTaskStatus(adminId, taskId, 0,
 				new TaskStatusUpdateRequest(TaskStatus.IN_PROGRESS)).status()).isEqualTo(TaskStatus.IN_PROGRESS);
 		assertThat(taskService.changeTaskStatus(userId, taskId, 0,
 				new TaskStatusUpdateRequest(TaskStatus.COMPLETED)).status()).isEqualTo(TaskStatus.COMPLETED);
+		var completedLegacy = taskService.changeTaskStatus(adminId, legacyTaskId, 0,
+				new TaskStatusUpdateRequest(TaskStatus.COMPLETED));
+		assertThat(completedLegacy.status()).isEqualTo(TaskStatus.COMPLETED);
+		assertThat(completedLegacy.assignedTo()).isNull();
 	}
 
 	@Test
@@ -352,8 +433,8 @@ class TaskServiceTests {
 		};
 		for (TaskStatus[] transition : permitted) {
 			UUID taskId = UUID.randomUUID();
-			Task task = new Task("Allowed", null, transition[0], TaskPriority.LOW, admin, null, null);
-			when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+			Task task = new Task("Allowed", null, transition[0], TaskPriority.LOW, admin, admin, null);
+			when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 
 			TaskStatus changed = taskService.changeTaskStatus(adminId, taskId, 0,
 					new TaskStatusUpdateRequest(transition[1])).status();
@@ -367,11 +448,13 @@ class TaskServiceTests {
 				}
 				UUID taskId = UUID.randomUUID();
 				Task task = new Task("Rejected", null, current, TaskPriority.LOW, admin, null, null);
-				when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+				when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 
+				Class<? extends RuntimeException> expected = current == TaskStatus.COMPLETED
+						? CompletedTaskReadOnlyException.class : InvalidTaskStatusTransitionException.class;
 				assertThatThrownBy(() -> taskService.changeTaskStatus(adminId, taskId, 0,
 						new TaskStatusUpdateRequest(next)))
-						.isInstanceOf(InvalidTaskStatusTransitionException.class);
+						.isInstanceOf(expected);
 				assertThat(task.getStatus()).isEqualTo(current);
 				verify(taskRepository, never()).saveAndFlush(task);
 			}
@@ -384,7 +467,7 @@ class TaskServiceTests {
 		UUID taskId = UUID.randomUUID();
 		User actor = user(userId, UserRole.USER);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.empty());
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> taskService.changeTaskStatus(userId, taskId, 0,
 				new TaskStatusUpdateRequest(TaskStatus.IN_PROGRESS)))
@@ -400,7 +483,7 @@ class TaskServiceTests {
 		Task task = mock(Task.class);
 		when(task.getVersion()).thenReturn(8L);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 
 		assertThatThrownBy(() -> taskService.changeTaskStatus(adminId, taskId, 7,
 				new TaskStatusUpdateRequest(TaskStatus.COMPLETED)))
@@ -416,7 +499,7 @@ class TaskServiceTests {
 		Task task = new Task("Other user's task", null, TaskStatus.PENDING, TaskPriority.LOW,
 				user(UUID.randomUUID(), UserRole.USER), null, null);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 
 		taskService.deleteTask(adminId, taskId, 0);
 
@@ -425,7 +508,7 @@ class TaskServiceTests {
 	}
 
 	@Test
-	void userCanDeleteOwnOrAssignedTask() {
+	void userCanDeleteOwnTaskButAssigneeCannotDeleteWithoutCreatorRelationship() {
 		UUID userId = UUID.randomUUID();
 		UUID ownTaskId = UUID.randomUUID();
 		UUID assignedTaskId = UUID.randomUUID();
@@ -434,14 +517,15 @@ class TaskServiceTests {
 		Task assignedTask = new Task("Assigned", null, TaskStatus.PENDING, TaskPriority.LOW,
 				user(UUID.randomUUID(), UserRole.USER), actor, null);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findVisibleByIdForUser(ownTaskId, userId)).thenReturn(Optional.of(ownTask));
-		when(taskRepository.findVisibleByIdForUser(assignedTaskId, userId)).thenReturn(Optional.of(assignedTask));
+		when(taskRepository.findVisibleByIdForUserForUpdate(ownTaskId, userId)).thenReturn(Optional.of(ownTask));
+		when(taskRepository.findVisibleByIdForUserForUpdate(assignedTaskId, userId)).thenReturn(Optional.of(assignedTask));
 
 		taskService.deleteTask(userId, ownTaskId, 0);
-		taskService.deleteTask(userId, assignedTaskId, 0);
+		assertThatThrownBy(() -> taskService.deleteTask(userId, assignedTaskId, 0))
+				.isInstanceOf(TaskDeletePermissionDeniedException.class);
 
 		verify(taskRepository).delete(ownTask);
-		verify(taskRepository).delete(assignedTask);
+		verify(taskRepository, never()).delete(assignedTask);
 		verify(taskRepository, never()).findById(ownTaskId);
 		verify(taskRepository, never()).findById(assignedTaskId);
 	}
@@ -452,7 +536,7 @@ class TaskServiceTests {
 		UUID taskId = UUID.randomUUID();
 		User actor = user(userId, UserRole.USER);
 		when(userRepository.findById(userId)).thenReturn(Optional.of(actor));
-		when(taskRepository.findVisibleByIdForUser(taskId, userId)).thenReturn(Optional.empty());
+		when(taskRepository.findVisibleByIdForUserForUpdate(taskId, userId)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> taskService.deleteTask(userId, taskId, 0))
 				.isInstanceOf(TaskNotFoundException.class);
@@ -468,13 +552,13 @@ class TaskServiceTests {
 		Task task = mock(Task.class);
 		when(task.getVersion()).thenReturn(5L);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 		assertThatThrownBy(() -> taskService.deleteTask(adminId, taskId, 4))
 				.isInstanceOf(TaskVersionConflictException.class);
 		verify(taskRepository, never()).delete(any(Task.class));
 
 		UUID missingId = UUID.randomUUID();
-		when(taskRepository.findById(missingId)).thenReturn(Optional.empty());
+		when(taskRepository.findByIdForUpdate(missingId)).thenReturn(Optional.empty());
 		assertThatThrownBy(() -> taskService.deleteTask(adminId, missingId, 0))
 				.isInstanceOf(TaskNotFoundException.class);
 	}
@@ -486,7 +570,7 @@ class TaskServiceTests {
 		User admin = user(adminId, UserRole.ADMIN);
 		Task task = new Task("Task", null, TaskStatus.PENDING, TaskPriority.LOW, admin, null, null);
 		when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
-		when(taskRepository.findById(taskId)).thenReturn(Optional.of(task));
+		when(taskRepository.findByIdForUpdate(taskId)).thenReturn(Optional.of(task));
 		org.mockito.Mockito.doThrow(new ObjectOptimisticLockingFailureException(Task.class, taskId))
 				.when(taskRepository).flush();
 

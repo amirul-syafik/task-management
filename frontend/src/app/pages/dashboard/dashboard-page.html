@@ -1,0 +1,69 @@
+<section class="dashboard" aria-labelledby="dashboard-title">
+  <div class="welcome-row">
+    <div>
+      <p class="eyebrow">Overview</p>
+      <h1 id="dashboard-title">{{ greeting() }}, {{ displayName() }}</h1>
+      <p class="welcome-copy">Here’s what needs your attention across the workspace.</p>
+    </div>
+    <div class="welcome-actions">
+      <div class="date-display"><span class="date-dot" aria-hidden="true"></span>{{ todayLabel }}</div>
+      <a class="create-button" routerLink="/app/tasks/new"><span aria-hidden="true">+</span> Create task</a>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="dashboard-error" role="alert"><div><strong>Couldn’t load your workspace</strong><p>{{ errorMessage() }}</p></div><button type="button" (click)="loadDashboard()">Try again</button></div>
+  }
+
+  @if (isLoading() && !errorMessage()) {
+    <div class="dashboard-loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading workspace activity…</div>
+  } @else if (!errorMessage()) {
+    <section class="metrics" aria-label="Task summary">
+      <article class="metric metric-total"><span class="metric-label">Total tasks</span><strong>{{ total() }}</strong><span class="metric-context">Visible to you</span></article>
+      <article class="metric"><span class="metric-label">Pending</span><strong>{{ pending() }}</strong><span class="metric-context"><span class="metric-mark pending-mark"></span>Waiting to start</span></article>
+      <article class="metric"><span class="metric-label">In progress</span><strong>{{ inProgress() }}</strong><span class="metric-context"><span class="metric-mark progress-mark"></span>Being worked on</span></article>
+      <article class="metric"><span class="metric-label">Completed</span><strong>{{ completed() }}</strong><span class="metric-context"><span class="metric-mark complete-mark"></span>Finished</span></article>
+    </section>
+
+    <div class="dashboard-columns">
+      <section class="content-section recent-section" aria-labelledby="recent-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Latest activity</p><h2 id="recent-title">Recently updated</h2></div>
+          <a routerLink="/app/tasks" class="section-link">View all tasks <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="activity-list">
+          @for (task of recentTasks(); track task.id) {
+            <article class="activity-row">
+              <span class="activity-marker" [class.marker-complete]="task.status === 'COMPLETED'" [class.marker-active]="task.status === 'IN_PROGRESS'" aria-hidden="true"></span>
+              <div class="activity-main"><div class="activity-title-line"><span class="activity-title">{{ task.title }}</span></div><p>{{ task.updatedAt | date:'MMM d, h:mm a' }}</p></div>
+              <app-status-badge [status]="task.status" />
+            </article>
+          } @empty {
+            <div class="empty-activity"><span class="empty-mark" aria-hidden="true">—</span><strong>No task activity yet</strong><p>Tasks available to your account will appear here.</p></div>
+          }
+        </div>
+      </section>
+
+      <section class="content-section attention-section" aria-labelledby="attention-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Due dates</p><h2 id="attention-title">Needs attention</h2></div>
+          <span class="attention-window">3 days</span>
+        </div>
+        <div class="attention-list">
+          @for (task of attentionTasks(); track task.id) {
+            <article class="attention-row">
+              <div class="attention-topline"><span class="task-ref">Due date</span><app-priority-indicator [priority]="task.priority" /></div>
+              <strong class="attention-title">{{ task.title }}</strong>
+              <div class="attention-meta">
+                <app-status-badge [status]="task.status" />
+                <span [class.overdue]="isOverdue(task)">{{ isOverdue(task) ? 'Overdue' : 'Due' }} {{ task.dueDate | date:'MMM d, h:mm a' }}</span>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty-attention"><span class="check-mark" aria-hidden="true">✓</span><strong>You’re up to date</strong><p>No open tasks are due in the next few days.</p></div>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</section>

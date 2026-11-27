@@ -7,7 +7,13 @@
   },
   "auth": {
     "type": "bearer",
-    "bearer": [ { "key": "token", "value": "{{accessToken}}", "type": "string" } ]
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
   },
   "item": [
     {
@@ -18,39 +24,100 @@
           "name": "Login ADMIN",
           "request": {
             "method": "POST",
-            "auth": { "type": "noauth" },
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/auth/login",
             "description": "Expected: 200 with accessToken, tokenType=Bearer, expiresIn=900. Invalid credentials return 401 Problem Details."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('accessToken', body.accessToken);",
-            "pm.environment.set('expiresIn', body.expiresIn);"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('accessToken', body.accessToken);",
+                  "pm.environment.set('expiresIn', body.expiresIn);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get current ADMIN profile",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/users/me", "description": "Expected: 200 with id, username, and role=ADMIN." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('Profile returns 200', function () { pm.response.to.have.status(200); });" ] } } ]
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/users/me",
+            "description": "Expected: 200 with id, username, and role=ADMIN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Profile returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('adminId', body.id);",
+                  "if (!pm.environment.get('assigneeId')) pm.environment.set('assigneeId', body.id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Create task",
           "request": {
             "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Prepare assessment notes\",\n  \"description\": \"Collect review points\",\n  \"priority\": \"MEDIUM\",\n  \"dueDate\": \"2027-03-10T12:00:00+08:00\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Prepare assessment notes\",\n  \"description\": \"Collect review points\",\n  \"priority\": \"MEDIUM\",\n  \"dueDate\": \"2027-03-10T12:00:00+08:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks",
             "description": "Expected: 201 Created, TaskResponse, and Location header. New task is PENDING and unassigned. The script saves taskId and derives taskEtag from response version because create does not emit an ETag header."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task created with 201', function () { pm.response.to.have.status(201); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskId', body.id);",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task created with 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskId', body.id);",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List all tasks with pagination and filters",
@@ -59,113 +126,387 @@
             "url": "{{baseUrl}}/api/v1/tasks?page=0&size=20&sort=createdAt%2Cdesc&status=IN_PROGRESS&priority=HIGH&dueDateFrom=2027-03-01T00%3A00%3A00Z&dueDateTo=2027-03-31T23%3A59%3A59Z",
             "description": "Expected: 200 Page<TaskResponse>. ADMIN sees all matching tasks. page is zero-based, size is 1-100, max offset is 100000. Sort fields: id,title,status,priority,dueDate,createdAt,updatedAt; directions asc/desc. Status, priority, and inclusive offset-aware due-date bounds are optional and combine with AND."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('Task list returns 200', function () { pm.response.to.have.status(200); });" ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task list returns 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get task by ID",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}", "description": "Expected: 200 TaskResponse; 404 when the task does not exist. The script refreshes taskId and taskEtag from the body because detail GET does not emit an ETag header." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task detail returns 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskId', body.id);",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+            "description": "Expected: 200 TaskResponse; 404 when the task does not exist. The script refreshes taskId and taskEtag from the body because detail GET does not emit an ETag header."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task detail returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskId', body.id);",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update task details",
           "request": {
             "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Updated assessment notes\",\n  \"description\": \"Reviewed and organized\",\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"2027-03-11T09:30:00-05:00\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated assessment notes\",\n  \"description\": \"Reviewed and organized\",\n  \"priority\": \"HIGH\",\n  \"dueDate\": \"2027-03-11T09:30:00-05:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
             "description": "Expected: 200 TaskResponse and new ETag. Requires the current quoted version in If-Match. Missing header=428, malformed=400, stale=409. Only title, description, priority, and dueDate are accepted; title max 200, description max 10000."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task updated with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task updated with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Assign task to existing user",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"assigneeId\": \"{{assigneeId}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": \"{{assigneeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignee",
             "description": "Expected: 200 TaskResponse and new ETag. Set assigneeId to an existing user UUID. ADMIN accounts are assignable; creator and assignee may be the same user. Invalid target=404."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task assigned with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task assigned with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Unassign task",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"assigneeId\": null\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignee",
             "description": "Expected: 200 TaskResponse with assignedTo=null and a new ETag. The assigneeId property must be present; use explicit null to unassign."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task unassigned with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task unassigned with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign task before starting",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": \"{{assigneeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignee",
+            "description": "Expected: 200 TaskResponse and new ETag. Set assigneeId to an existing user UUID. ADMIN accounts are assignable; creator and assignee may be the same user. Invalid target=404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task assigned with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Change status PENDING to IN_PROGRESS",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
             "description": "Expected: 200 TaskResponse and new ETag when the task is PENDING. Supported transitions: PENDING to IN_PROGRESS; IN_PROGRESS to COMPLETED. Other transitions=400."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Status changed with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status changed with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Complete task",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLETED\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
             "description": "Expected: 200 TaskResponse and new ETag when the task is IN_PROGRESS. Completed tasks cannot be reopened."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task completed with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task completed with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Delete task",
+          "name": "Attempt to delete completed task (expected 409)",
           "request": {
             "method": "DELETE",
-            "header": [ { "key": "If-Match", "value": "{{taskEtag}}" } ],
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
             "description": "Expected: 204 No Content. Requires current If-Match. Missing=428, malformed=400, stale=409, nonexistent=404."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task deleted with 204 and empty body', function () { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });",
-            "if (pm.response.code === 204) { pm.environment.unset('taskId'); pm.environment.unset('taskEtag'); }"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Completed task is read-only', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create pending task for deletion demo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Deletion demonstration task\",\n  \"description\": \"Temporary PENDING task\",\n  \"priority\": \"LOW\",\n  \"dueDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks",
+            "description": "Expected: 201 Created, TaskResponse, and Location header. New task is PENDING and unassigned. The script saves taskId and derives taskEtag from response version because create does not emit an ETag header."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deletion demo task created with 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('deleteDemoTaskId', body.id);",
+                  "pm.environment.set('deleteDemoEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete pending demo task",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{deleteDemoEtag}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tasks/{{deleteDemoTaskId}}",
+            "description": "Expected: 204 No Content. Requires current If-Match. Missing=428, malformed=400, stale=409, nonexistent=404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PENDING task deleted with 204 and empty body', function () { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });",
+                  "if (pm.response.code === 204) { pm.environment.unset('deleteDemoTaskId'); pm.environment.unset('deleteDemoEtag'); }"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Logout ADMIN",
-          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/logout", "description": "Expected: 204 No Content. The access token is revoked; the script clears it from the selected environment." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Logout returns 204', function () { pm.response.to.have.status(204); });",
-            "if (pm.response.code === 204) { pm.environment.unset('accessToken'); }"
-          ] } } ]
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Expected: 204 No Content. The access token is revoked; the script clears it from the selected environment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout returns 204', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.unset('accessToken'); }"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -177,39 +518,99 @@
           "name": "Login USER",
           "request": {
             "method": "POST",
-            "auth": { "type": "noauth" },
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{userUsername}}\",\n  \"password\": \"{{userPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{userUsername}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/auth/login",
             "description": "Expected: 200 with accessToken, tokenType=Bearer, expiresIn=900. Set userUsername/userPassword for an existing USER account."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('accessToken', body.accessToken);",
-            "pm.environment.set('expiresIn', body.expiresIn);"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('accessToken', body.accessToken);",
+                  "pm.environment.set('expiresIn', body.expiresIn);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get current USER profile",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/users/me", "description": "Expected: 200 with id, username, and role=USER." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('Profile returns 200', function () { pm.response.to.have.status(200); });" ] } } ]
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/users/me",
+            "description": "Expected: 200 with id, username, and role=USER."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Profile returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('userId', body.id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Create task",
           "request": {
             "method": "POST",
-            "header": [ { "key": "Content-Type", "value": "application/json" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"title\": \"My task\",\n  \"description\": null,\n  \"priority\": \"LOW\",\n  \"dueDate\": null\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"My task\",\n  \"description\": null,\n  \"priority\": \"LOW\",\n  \"dueDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks",
             "description": "Expected: 201 Created, TaskResponse, and Location header. The USER becomes creator; new task is PENDING and unassigned. Script captures taskId and derives taskEtag from body.version."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task created with 201', function () { pm.response.to.have.status(201); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskId', body.id);",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task created with 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskId', body.id);",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List my created or assigned tasks",
@@ -218,79 +619,866 @@
             "url": "{{baseUrl}}/api/v1/tasks?page=0&size=20&sort=createdAt%2Cdesc",
             "description": "Expected: 200 Page<TaskResponse>. USER sees tasks they created or are assigned to, never an unrestricted admin-wide result. Optional query parameters: status, priority, dueDateFrom, dueDateTo."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('Task list returns 200', function () { pm.response.to.have.status(200); });" ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task list returns 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get my task by ID",
-          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}", "description": "Expected: 200 TaskResponse for a created or assigned task. An inaccessible or missing ID returns the same 404. Script refreshes taskEtag from body.version." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task detail returns 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskId', body.id);",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
+            "description": "Expected: 200 TaskResponse for a created or assigned task. An inaccessible or missing ID returns the same 404. Script refreshes taskEtag from body.version."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task detail returns 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskId', body.id);",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update my task details",
           "request": {
             "method": "PUT",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"title\": \"My updated task\",\n  \"description\": \"Updated by its creator\",\n  \"priority\": \"MEDIUM\",\n  \"dueDate\": \"2027-03-10T12:00:00Z\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"My updated task\",\n  \"description\": \"Updated by its creator\",\n  \"priority\": \"MEDIUM\",\n  \"dueDate\": \"2027-03-10T12:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
             "description": "Expected: 200 TaskResponse and new ETag when the USER created or is assigned to this task. Updates only title, description, priority, and dueDate."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task updated with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task updated with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign my task to myself while PENDING",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignee",
+            "description": "Expected: 200 TaskResponse and new ETag. Set assigneeId to an existing user UUID. ADMIN accounts are assignable; creator and assignee may be the same user. Invalid target=404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creator may self-assign a PENDING task', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Change status to IN_PROGRESS",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/status",
             "description": "Expected: 200 and new ETag if task is PENDING. USER must own or be assigned to the task. Supported next transition from IN_PROGRESS is COMPLETED."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Status changed with 200', function () { pm.response.to.have.status(200); });",
-            "const body = pm.response.json();",
-            "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status changed with 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('taskEtag', pm.response.headers.get('ETag') || ('\"' + body.version + '\"'));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Attempt assignment (expected 403)",
+          "name": "Attempt assignment after start (expected 409)",
           "request": {
             "method": "PATCH",
-            "header": [ { "key": "Content-Type", "value": "application/json" }, { "key": "If-Match", "value": "{{taskEtag}}" } ],
-            "body": { "mode": "raw", "raw": "{\n  \"assigneeId\": null\n}", "options": { "raw": { "language": "json" } } },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}/assignee",
             "description": "Expected: 403 Problem Details. USERs cannot assign or unassign tasks. This request documents the authorization boundary and does not mutate the task."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('USER assignment is forbidden', function () { pm.response.to.have.status(403); });" ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assignment is locked after task starts', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Delete my task",
+          "name": "Attempt to delete IN_PROGRESS task (expected 403)",
           "request": {
             "method": "DELETE",
-            "header": [ { "key": "If-Match", "value": "{{taskEtag}}" } ],
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{taskEtag}}"
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/tasks/{{taskId}}",
             "description": "Expected: 204 No Content for a task created by or assigned to this USER. Unrelated and nonexistent tasks both return 404. Requires the current If-Match ETag."
           },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Task deleted with 204 and empty body', function () { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });",
-            "if (pm.response.code === 204) { pm.environment.unset('taskId'); pm.environment.unset('taskEtag'); }"
-          ] } } ]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('USER cannot delete an IN_PROGRESS task', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Logout USER",
-          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/logout", "description": "Expected: 204 No Content. The token is revoked and cleared from the selected environment." },
-          "event": [ { "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('Logout returns 204', function () { pm.response.to.have.status(204); });",
-            "if (pm.response.code === 204) { pm.environment.unset('accessToken'); }"
-          ] } } ]
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Expected: 204 No Content. The token is revoked and cleared from the selected environment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logout returns 204', function () { pm.response.to.have.status(204); });",
+                  "if (pm.response.code === 204) { pm.environment.unset('accessToken'); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication and Password Management",
+      "description": "First-login workflow for a newly created employee or a fresh bootstrap ADMIN. Set accountUsername, accountTemporaryPassword and accountNewPassword, then run requests in order. After the new-password login, copy accountNewPassword into the matching adminPassword or userPassword environment variable before running the existing ADMIN or USER task flow; keep those values local and do not export them.",
+      "item": [
+        {
+          "name": "Login with temporary password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{accountUsername}}\",\"password\":\"{{accountTemporaryPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Set accountUsername and accountTemporaryPassword to a newly provisioned or bootstrap account. The account must be marked passwordChangeRequired."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Temporary login succeeds', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json(); pm.environment.set('accessToken', b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get account password-change state",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/users/me",
+            "description": "Returns only the authenticated account profile and persisted password-change state."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Profile reports required change', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().passwordChangeRequired).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Business API blocked before password change",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/tasks?page=0&size=10",
+            "description": "Confirms backend enforcement even when the request bypasses the Angular route guard."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Business API is blocked', () => { pm.response.to.have.status(403); pm.expect(pm.response.json().code).to.eql('PASSWORD_CHANGE_REQUIRED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change own password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"currentPassword\":\"{{accountTemporaryPassword}}\",\"newPassword\":\"{{accountNewPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "New password must be 12–72 characters and no more than 72 UTF-8 bytes; use a value different from the current password."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Password changed', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Old JWT rejected after password change",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/users/me",
+            "description": "Uses the pre-change token saved by the temporary-login request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Old token is invalidated', () => pm.response.to.have.status(401));",
+                  "pm.environment.unset('accessToken');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Temporary password no longer authenticates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{accountUsername}}\",\"password\":\"{{accountTemporaryPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Negative check after password update."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Temporary password is rejected', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with new password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{accountUsername}}\",\"password\":\"{{accountNewPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Updates accessToken so subsequent existing flow requests can continue under the changed account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('New password login succeeds', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json(); pm.environment.set('accessToken', b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password with incorrect current password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"currentPassword\":\"incorrect-current-password\",\"newPassword\":\"{{accountNewPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "Negative test. Use only a disposable account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Wrong current password is rejected safely', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password with invalid new password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"currentPassword\":\"{{accountNewPassword}}\",\"newPassword\":\"short\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "Negative test: below the minimum password policy."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid new password is rejected', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password to the same password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"currentPassword\":\"{{accountNewPassword}}\",\"newPassword\":\"{{accountNewPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "Negative test: current and new password are equal."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unchanged password is rejected', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password without authentication",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"currentPassword\":\"placeholder-current\",\"newPassword\":\"placeholder-new-password\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "description": "No bearer token is sent."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated change is rejected', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "User Management",
+      "description": "Employee administration and assignment directory endpoints. The full directory and creation calls require ADMIN; assignable choices allow ADMIN or USER.",
+      "item": [
+        {
+          "name": "List employee directory (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/users?page=0&size=100",
+            "description": "ADMIN-only paginated directory; response fields are id, username and role."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin directory is available', () => pm.response.to.have.status(200));",
+                  "pm.test('No password data is exposed', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('passwordHash'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List assignable users (ADMIN or USER)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/v1/users/assignable?page=0&size=100",
+            "description": "Authenticated ADMIN/USER endpoint returning only id and username."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assignable users returned safely', () => { pm.response.to.have.status(200); pm.expect(JSON.stringify(pm.response.json())).not.to.include('password'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create employee (USER, ADMIN only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{newEmployeeUsername}}\",\"password\":\"{{newEmployeeTemporaryPassword}}\",\"role\":\"USER\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/users",
+            "description": "Use a unique disposable username. The returned account has passwordChangeRequired=true, but the response never contains the password or hash."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Employee created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json(); pm.environment.set('createdEmployeeId', b.id); pm.environment.set('accountUsername', b.username); pm.environment.set('accountTemporaryPassword', pm.environment.get('newEmployeeTemporaryPassword'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create employee (ADMIN, ADMIN only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{newEmployeeUsername}}\",\"password\":\"{{newEmployeeTemporaryPassword}}\",\"role\":\"ADMIN\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/users",
+            "description": "Use a unique disposable username. Newly provisioned ADMIN accounts also require a password change."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Admin account created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json(); pm.environment.set('createdEmployeeId', b.id); pm.environment.set('accountUsername', b.username); pm.environment.set('accountTemporaryPassword', pm.environment.get('newEmployeeTemporaryPassword'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "USER cannot create employees",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"username\":\"{{newEmployeeUsername}}\",\"password\":\"{{newEmployeeTemporaryPassword}}\",\"role\":\"USER\"}"
+            },
+            "url": "{{baseUrl}}/api/v1/users",
+            "description": "Run while accessToken belongs to a normal USER."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('USER creation is forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
